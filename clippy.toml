@@ -1,5 +1,3 @@
 msrv = "1.70.0"
-too_many_arguments_threshold = 7
-validation_error_kind_threshold = 4
-cognitive_complexity_threshold = 30
-trait_duplication_threshold = 100
+too-many-arguments-threshold = 7
+cognitive-complexity-threshold = 30

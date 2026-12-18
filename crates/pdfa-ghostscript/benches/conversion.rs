@@ -1,4 +1,4 @@
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{criterion_group, criterion_main, Criterion};
 
 fn bench_build_args(c: &mut Criterion) {
     use pdfa_core::types::PdfALevel;
@@ -8,18 +8,12 @@ fn bench_build_args(c: &mut Criterion) {
     let output = std::path::Path::new("/tmp/test.pdfa");
 
     c.bench_function("build_convert_args_pdfa2b", |b| {
-        b.iter(|| {
-            build_convert_args(input, output, PdfALevel::PdfA2b, true, false, None)
-        })
+        b.iter(|| build_convert_args(input, output, PdfALevel::PdfA2b, true, false, None))
     });
 
     c.bench_function("build_convert_args_pdfa3u_compressed", |b| {
         b.iter(|| {
-            build_convert_args(
-                input, output,
-                PdfALevel::PdfA3u, true, true,
-                Some("sRGB.icc"),
-            )
+            build_convert_args(input, output, PdfALevel::PdfA3u, true, true, Some("sRGB.icc"))
         })
     });
 }
@@ -36,9 +30,7 @@ WARNING: Missing glyph for char 0x20
 Failed to open file
 ";
 
-    c.bench_function("parse_gs_stderr", |b| {
-        b.iter(|| parse_stderr(stderr))
-    });
+    c.bench_function("parse_gs_stderr", |b| b.iter(|| parse_stderr(stderr)));
 }
 
 fn bench_platform_gs_search(c: &mut Criterion) {

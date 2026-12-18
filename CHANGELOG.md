@@ -19,4 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Open-source project documentation: README, contribution guide, code of conduct, security policy, and changelog.
 - MIT License text and package metadata.
 
-[Unreleased]: https://bitbucket.org/TechNes/pdfa/commits/develop
+### Fixed
+
+- Rust formatting and clippy configuration, and baseline Rust test failures.
+- Basic PDF structure checks before conversion and a PDF/A metadata pre-check during validation.
+- CI now runs Rust checks/tests and Java unit/integration tests on `develop` and pull requests.
+- Repository metadata now points to GitHub; `Cargo.lock` is tracked for reproducible builds.
+
+[Unreleased]: https://github.com/bfchiheb/PdfAConverter/commits/develop

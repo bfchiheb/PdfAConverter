@@ -2,7 +2,6 @@
 ///
 /// This crate defines backend-agnostic types and traits for PDF/A conversion.
 /// No Ghostscript or other backend concepts are exposed here.
-
 pub mod error;
 pub mod options;
 pub mod types;
@@ -80,9 +79,7 @@ mod tests {
 
     #[test]
     fn test_conversion_options_builder_color_profile() {
-        let opts = ConversionOptions::builder()
-            .color_profile("sRGB.icc")
-            .build();
+        let opts = ConversionOptions::builder().color_profile("sRGB.icc").build();
 
         assert_eq!(opts.color_profile.as_deref(), Some("sRGB.icc"));
     }

@@ -11,7 +11,7 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://bitbucket.org/TechNes/pdfa"
+repository = "https://github.com/bfchiheb/PdfAConverter"
 authors = ["PDF/A Converter Contributors"]
 
 [workspace.dependencies]

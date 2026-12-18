@@ -11,7 +11,7 @@
 
     <name>PDF/A Converter</name>
     <description>Java binding for the PDF/A conversion library</description>
-    <url>https://bitbucket.org/TechNes/pdfa</url>
+    <url>https://github.com/bfchiheb/PdfAConverter</url>
 
     <licenses>
         <license>

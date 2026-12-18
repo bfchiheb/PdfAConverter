@@ -9,10 +9,7 @@ fn test_gs_version() {
         eprintln!("Skipping: Ghostscript not installed");
         return;
     }
-    let output = std::process::Command::new("gs")
-        .arg("--version")
-        .output()
-        .expect("gs --version");
+    let output = std::process::Command::new("gs").arg("--version").output().expect("gs --version");
     assert!(output.status.success());
     let version = String::from_utf8_lossy(&output.stdout);
     assert!(!version.trim().is_empty());

@@ -18,19 +18,14 @@ fn test_validate_converted_output() {
     common::create_minimal_pdf(&input);
 
     // First convert to PDF/A-2b
-    let opts = ConversionOptions::builder()
-        .level(PdfALevel::PdfA2b)
-        .compress(false)
-        .build();
+    let opts = ConversionOptions::builder().level(PdfALevel::PdfA2b).compress(false).build();
     let converter = GhostscriptConverter::new(opts);
     let conv_result = converter.convert(&input, &output);
 
     if let Ok(conv) = conv_result {
         if conv.success && output.exists() {
             // Now validate the output
-            let val_opts = ConversionOptions::builder()
-                .level(PdfALevel::PdfA2b)
-                .build();
+            let val_opts = ConversionOptions::builder().level(PdfALevel::PdfA2b).build();
             let validator = GhostscriptConverter::new(val_opts);
             let val_result = validator.validate(&output);
 
@@ -57,16 +52,13 @@ fn test_validate_rejects_invalid_pdf() {
     // Write a non-PDF file
     std::fs::write(&input, b"This is not a PDF file").ok();
 
-    let opts = ConversionOptions::builder()
-        .level(PdfALevel::PdfA2b)
-        .build();
+    let opts = ConversionOptions::builder().level(PdfALevel::PdfA2b).build();
     let converter = GhostscriptConverter::new(opts);
     let result = converter.validate(&input);
 
     // Non-PDF file should fail validation or return an error
-    match result {
-        Ok(val) => assert!(!val.valid, "Non-PDF should not be valid"),
-        Err(_) => {} // Error is also acceptable
+    if let Ok(val) = result {
+        assert!(!val.valid, "Non-PDF should not be valid");
     }
 
     std::fs::remove_file(&input).ok();
@@ -84,18 +76,13 @@ fn test_validate_minimal_pdf() {
     common::create_minimal_pdf(&input);
 
     // A minimal PDF without any PDF/A marking should fail PDF/A-2b validation
-    let opts = ConversionOptions::builder()
-        .level(PdfALevel::PdfA2b)
-        .build();
+    let opts = ConversionOptions::builder().level(PdfALevel::PdfA2b).build();
     let converter = GhostscriptConverter::new(opts);
     let result = converter.validate(&input);
 
-    match result {
-        Ok(val) => {
-            assert!(!val.valid, "Minimal PDF should not be PDF/A-2b");
-            assert_eq!(val.pdf_a_level, Some(PdfALevel::PdfA2b));
-        }
-        Err(_) => {} // Error is acceptable too
+    if let Ok(val) = result {
+        assert!(!val.valid, "Minimal PDF should not be PDF/A-2b");
+        assert_eq!(val.pdf_a_level, Some(PdfALevel::PdfA2b));
     }
 
     std::fs::remove_file(&input).ok();
@@ -114,10 +101,7 @@ fn test_validate_at_different_levels() {
     common::create_minimal_pdf(&input);
 
     // Convert to PDF/A-2b first
-    let opts = ConversionOptions::builder()
-        .level(PdfALevel::PdfA2b)
-        .compress(false)
-        .build();
+    let opts = ConversionOptions::builder().level(PdfALevel::PdfA2b).compress(false).build();
     let converter = GhostscriptConverter::new(opts);
     if let Ok(conv) = converter.convert(&input, &output) {
         if conv.success && output.exists() {
