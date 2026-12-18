@@ -26,35 +26,47 @@ typedef struct PdfAConverter PdfAConverter;
 
 /* ── Configuration ────────────────────────────────────────────────── */
 typedef struct {
-    PdfALevel level;
+    PdfALevel level;             /* one of PDFA_LEVEL_*; invalid values fail creation */
     bool      validate;
     bool      embed_fonts;
     bool      compress;
-    const char *color_profile;
-    const char *title;
-    const char *author;
-    const char *subject;
-    const char *creator;
+    const char *color_profile;   /* nullable */
+    const char *title;           /* nullable */
+    const char *author;          /* nullable */
+    const char *subject;         /* nullable */
+    const char *creator;         /* nullable */
+    const char *ghostscript_path;/* optional Ghostscript executable, nullable */
 } PdfAConversionOptions;
 
 /* ── Results ───────────────────────────────────────────────────────── */
+/* Callers must zero-initialize result structs before passing them to an
+   operation function. Strings returned in result structs are allocated by
+   the library and must be released with the matching free function. */
+
 typedef struct {
     bool   success;
     char  *error_message;   /* free with pdfa_converter_free_result */
     char  *output_path;     /* free with pdfa_converter_free_result */
+    char  *warnings;        /* newline-separated; free with pdfa_converter_free_result */
 } PdfAConversionResult;
 
 typedef struct {
-    bool   valid;
-    char  *error_message;   /* free with pdfa_converter_free_validation_result */
+    bool    valid;
+    int32_t pdf_a_level;    /* -1 if none, otherwise a PdfALevel value */
+    char   *error_message;  /* free with pdfa_converter_free_validation_result */
+    char   *warnings;       /* newline-separated; free with pdfa_converter_free_validation_result */
 } PdfAValidationResult;
 
 typedef struct {
     int32_t pages;          /* -1 if unknown */
-    bool    has_title;
+    int32_t is_encrypted;   /* -1 unknown, 0 no, 1 yes */
+    int32_t pdf_a_level;    /* -1 if unknown, otherwise a PdfALevel value */
     char   *title;          /* free with pdfa_converter_free_info_result */
-    bool    has_author;
     char   *author;         /* free with pdfa_converter_free_info_result */
+    char   *subject;        /* free with pdfa_converter_free_info_result */
+    char   *creator;        /* free with pdfa_converter_free_info_result */
+    char   *producer;       /* free with pdfa_converter_free_info_result */
+    char   *creation_date;  /* free with pdfa_converter_free_info_result */
     char   *error_message;  /* free with pdfa_converter_free_info_result */
 } PdfAInfoResult;
 
@@ -63,19 +75,20 @@ typedef struct {
 /* Returns the library version string (must be freed with pdfa_free_string). */
 char *pdfa_converter_version(void);
 
-/* Free a string allocated by any pdfa_converter_* function. */
+/* Free a string allocated by any pdfa_converter_* function. NULL is safe. */
 void pdfa_free_string(char *s);
 
-/* Create a new converter.  options must not be NULL.
-   Returns NULL on failure. */
+/* Create a new converter. options must not be NULL and options->level must be
+   a valid PDF/A level. Returns NULL on failure. */
 PdfAConverter *pdfa_converter_new(const PdfAConversionOptions *options);
 
-/* Destroy a converter created with pdfa_converter_new. */
+/* Destroy a converter created with pdfa_converter_new. NULL is safe. */
 void pdfa_converter_free(PdfAConverter *converter);
 
 /* ── Operations ────────────────────────────────────────────────────── */
 
-/* Convert a PDF to PDF/A.  result must not be NULL. */
+/* Convert a PDF to PDF/A. result must not be NULL. Null paths are reported as
+   a failed result. The caller must call pdfa_converter_free_result. */
 void pdfa_converter_convert(
     PdfAConverter         *converter,
     const char            *input_path,
@@ -83,27 +96,31 @@ void pdfa_converter_convert(
     PdfAConversionResult  *result
 );
 
-/* Free strings inside a PdfAConversionResult. */
+/* Free strings inside a PdfAConversionResult and reset them to NULL. */
 void pdfa_converter_free_result(PdfAConversionResult *result);
 
-/* Validate a PDF against a PDF/A level.  result must not be NULL. */
+/* Validate a PDF against a PDF/A level. result must not be NULL. Null paths are
+   reported as an invalid result. The caller must call
+   pdfa_converter_free_validation_result. */
 void pdfa_converter_validate(
     PdfAConverter         *converter,
     const char            *input_path,
     PdfAValidationResult  *result
 );
 
-/* Free strings inside a PdfAValidationResult. */
+/* Free strings inside a PdfAValidationResult and reset them to NULL. */
 void pdfa_converter_free_validation_result(PdfAValidationResult *result);
 
-/* Extract info from a PDF file.  result must not be NULL. */
+/* Extract info from a PDF file. result must not be NULL. Null paths are
+   reported as an error result. The caller must call
+   pdfa_converter_free_info_result. */
 void pdfa_converter_info(
     PdfAConverter  *converter,
     const char     *input_path,
     PdfAInfoResult *result
 );
 
-/* Free strings inside a PdfAInfoResult. */
+/* Free strings inside a PdfAInfoResult and reset them to NULL. */
 void pdfa_converter_free_info_result(PdfAInfoResult *result);
 
 #ifdef __cplusplus

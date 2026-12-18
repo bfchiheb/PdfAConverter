@@ -68,6 +68,7 @@ class PdfAConverterIntegrationTest {
 
             ConversionResult result = converter.convert(input, output);
             assertNotNull(result.outputPath());
+            assertNotNull(result.warnings());
             assertTrue(Files.exists(output), "Output file not created");
             assertTrue(Files.size(output) > 0, "Output file is empty");
 
@@ -75,6 +76,7 @@ class PdfAConverterIntegrationTest {
 
             // Validate the output
             ValidationResult validation = converter.validate(output);
+            assertNotNull(validation.warnings());
             assertTrue(validation.valid() || validation.errorMessage() == null,
                 "Validation error: " + validation.errorMessage());
 
