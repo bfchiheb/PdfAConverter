@@ -1,5 +1,4 @@
 /// Build Ghostscript command-line arguments for PDF/A conversion.
-
 use std::path::Path;
 
 use pdfa_core::types::PdfALevel;

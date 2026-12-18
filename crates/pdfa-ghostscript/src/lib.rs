@@ -32,10 +32,7 @@ impl GhostscriptConverter {
     }
 
     pub fn new(options: ConversionOptions) -> Self {
-        Self {
-            options,
-            ghostscript_path: None,
-        }
+        Self { options, ghostscript_path: None }
     }
 
     /// Provide an explicit path to the Ghostscript executable.
@@ -74,9 +71,9 @@ impl GhostscriptConverter {
 
         log::debug!("Running Ghostscript: {} {}", gs_path.display(), args.join(" "));
 
-        let output = cmd
-            .output()
-            .map_err(|e| PdfAError::ExecutionFailed(format!("Failed to launch Ghostscript: {e}")))?;
+        let output = cmd.output().map_err(|e| {
+            PdfAError::ExecutionFailed(format!("Failed to launch Ghostscript: {e}"))
+        })?;
 
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
         let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -87,7 +84,7 @@ impl GhostscriptConverter {
             log::warn!(
                 "Ghostscript exited with code {:?}\nstderr: {}",
                 output.status.code(),
-                &stderr
+                stderr
             );
         }
 
@@ -97,6 +94,32 @@ impl GhostscriptConverter {
     /// Parse a Ghostscript command's stderr into per-item errors and warnings.
     fn parse_gs_output(stderr: &str) -> (Vec<String>, Vec<String>) {
         gs_errors::parse_stderr(stderr)
+    }
+
+    /// Read a PDF after checking basic file structure (header, `startxref`, `%%EOF`).
+    fn read_valid_pdf(path: &Path) -> Result<Vec<u8>> {
+        let bytes = std::fs::read(path)?;
+        let header = &bytes[..bytes.len().min(1024)];
+        let tail = &bytes[bytes.len().saturating_sub(1024)..];
+
+        let has_header = header.windows(5).any(|w| w == b"%PDF-");
+        let has_startxref = tail.windows(9).any(|w| w == b"startxref");
+        let has_eof = tail.windows(5).any(|w| w == b"%%EOF");
+
+        if !has_header || !has_startxref || !has_eof {
+            return Err(PdfAError::InvalidPdf(path.display().to_string()));
+        }
+
+        Ok(bytes)
+    }
+
+    /// Check for a PDF/A identification entry in the file's XMP metadata.
+    ///
+    /// This is a lightweight pre-check used until full conformance validation
+    /// (for example with veraPDF) is integrated.
+    fn has_pdfa_identifier(bytes: &[u8]) -> bool {
+        let marker = b"pdfaid:part";
+        bytes.windows(marker.len()).any(|w| w == marker)
     }
 }
 
@@ -111,6 +134,8 @@ impl Converter for GhostscriptConverter {
                 return Err(PdfAError::OutputNotWritable(parent.display().to_string()));
             }
         }
+
+        Self::read_valid_pdf(input)?;
 
         let gs_args = args::build_convert_args(
             input,
@@ -149,6 +174,16 @@ impl Converter for GhostscriptConverter {
             return Err(PdfAError::InputNotFound(input.display().to_string()));
         }
 
+        let bytes = Self::read_valid_pdf(input)?;
+        if !Self::has_pdfa_identifier(&bytes) {
+            return Ok(ValidationResult {
+                valid: false,
+                pdf_a_level: Some(self.options.level),
+                errors: vec!["Input does not contain PDF/A identification metadata".into()],
+                warnings: Vec::new(),
+            });
+        }
+
         let gs_args = args::build_validate_args(input, self.options.level);
 
         let (success, _stdout, stderr) = self.run_gs(&gs_args)?;
@@ -174,12 +209,10 @@ impl Converter for GhostscriptConverter {
         // Try to extract page count via Ghostscript NODISPLAY mode.
         let info_args = args::build_info_args(input);
         let page_count = match self.run_gs(&info_args) {
-            Ok((true, stdout, _stderr)) => {
-                stdout.lines().find_map(|line| {
-                    let trimmed = line.trim();
-                    trimmed.parse::<usize>().ok()
-                })
-            }
+            Ok((true, stdout, _stderr)) => stdout.lines().find_map(|line| {
+                let trimmed = line.trim();
+                trimmed.parse::<usize>().ok()
+            }),
             _ => None,
         };
 
@@ -239,8 +272,7 @@ mod tests {
     #[test]
     fn test_resolve_gs_rejects_non_existent_path() {
         let opts = ConversionOptions::default();
-        let c = GhostscriptConverter::new(opts)
-            .with_ghostscript_path("/nonexistent/gs");
+        let c = GhostscriptConverter::new(opts).with_ghostscript_path("/nonexistent/gs");
         let result = c.resolve_gs();
         // Falls back to auto-detection; may be Ok if GS is on PATH.
         if platform::find_ghostscript().is_some() {

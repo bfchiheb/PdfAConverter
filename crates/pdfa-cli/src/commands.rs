@@ -6,6 +6,7 @@ use pdfa_core::types::PdfALevel;
 use pdfa_core::{ConversionOptions, Converter};
 use pdfa_ghostscript::GhostscriptConverter;
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_converter(
     level: PdfALevel,
     validate: bool,
@@ -18,9 +19,7 @@ pub fn build_converter(
     creator: Option<String>,
     ghostscript_path: Option<PathBuf>,
 ) -> GhostscriptConverter {
-    let mut builder = ConversionOptions::builder()
-        .level(level)
-        .validate(validate);
+    let mut builder = ConversionOptions::builder().level(level).validate(validate);
 
     if let Some(v) = embed_fonts {
         builder = builder.embed_fonts(v);
@@ -52,6 +51,7 @@ pub fn build_converter(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn run_convert(
     input: PathBuf,
     output: PathBuf,
@@ -71,8 +71,15 @@ pub fn run_convert(
     }
 
     let converter = build_converter(
-        level, validate, embed_fonts, compress,
-        color_profile, title, author, subject, creator,
+        level,
+        validate,
+        embed_fonts,
+        compress,
+        color_profile,
+        title,
+        author,
+        subject,
+        creator,
         ghostscript_path,
     );
 
@@ -98,7 +105,11 @@ pub fn run_convert(
         if val_result.valid {
             println!("✓ Validation passed: {} is PDF/A {:?} compliant", output.display(), level);
         } else {
-            println!("✗ Validation failed: {} is not PDF/A {:?} compliant", output.display(), level);
+            println!(
+                "✗ Validation failed: {} is not PDF/A {:?} compliant",
+                output.display(),
+                level
+            );
             for e in &val_result.errors {
                 eprintln!("  Validation error: {}", e);
             }
@@ -117,10 +128,7 @@ pub fn run_validate(
         anyhow::bail!("Input file does not exist: {}", input.display());
     }
 
-    let options = ConversionOptions::builder()
-        .level(level)
-        .validate(true)
-        .build();
+    let options = ConversionOptions::builder().level(level).validate(true).build();
 
     let converter = match ghostscript_path {
         Some(p) => GhostscriptConverter::new(options).with_ghostscript_path(p),
@@ -144,10 +152,7 @@ pub fn run_validate(
     Ok(())
 }
 
-pub fn run_info(
-    input: PathBuf,
-    ghostscript_path: Option<PathBuf>,
-) -> Result<()> {
+pub fn run_info(input: PathBuf, ghostscript_path: Option<PathBuf>) -> Result<()> {
     if !input.exists() {
         anyhow::bail!("Input file does not exist: {}", input.display());
     }
@@ -158,8 +163,8 @@ pub fn run_info(
         None => GhostscriptConverter::new(options),
     };
 
-    let metadata = std::fs::metadata(&input)
-        .with_context(|| format!("Failed to read {}", input.display()))?;
+    let metadata =
+        std::fs::metadata(&input).with_context(|| format!("Failed to read {}", input.display()))?;
 
     let info = converter.info(&input)?;
 

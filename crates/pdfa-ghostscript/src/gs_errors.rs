@@ -1,4 +1,4 @@
-/// Parse Ghostscript stderr output into structured errors and warnings.
+//! Parse Ghostscript stderr output into structured errors and warnings.
 
 /// Lines containing these substrings are treated as informational noise and filtered out.
 const NOISE_MARKERS: &[&str] = &[
@@ -14,11 +14,7 @@ const NOISE_MARKERS: &[&str] = &[
 ];
 
 /// Lines containing these substrings are treated as warnings.
-const WARNING_MARKERS: &[&str] = &[
-    "Warning",
-    "warn",
-    "WARNING",
-];
+const WARNING_MARKERS: &[&str] = &["Warning", "warn", "WARNING"];
 
 /// Parse Ghostscript stderr output into separate error and warning strings.
 pub fn parse_stderr(stderr: &str) -> (Vec<String>, Vec<String>) {
@@ -105,24 +101,27 @@ Loading NimbusMon-Regular font from /usr/share/fonts...
 
     #[test]
     fn test_parse_actual_error() {
-        let stderr = "GPL Ghostscript 10.02.0 (2024-05-02)\nError: /undefined in --run--\nOperand stack:\n";
-        let (errors, warnings) = parse_stderr(stderr);
+        let stderr =
+            "GPL Ghostscript 10.02.0 (2024-05-02)\nError: /undefined in --run--\nOperand stack:\n";
+        let (errors, _warnings) = parse_stderr(stderr);
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("/undefined"));
     }
 
     #[test]
     fn test_parse_warning() {
-        let stderr = "GPL Ghostscript 10.02.0 (2024-05-02)\nSubstituting font Courier for CourierNew\n";
-        let (errors, warnings) = parse_stderr(stderr);
+        let stderr =
+            "GPL Ghostscript 10.02.0 (2024-05-02)\nSubstituting font Courier for CourierNew\n";
+        let (_errors, warnings) = parse_stderr(stderr);
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("Substituting font"));
     }
 
     #[test]
     fn test_parse_pdfa_error() {
-        let stderr = "GPL Ghostscript 10.02.0 (2024-05-02)\nPDF/A: This file is not PDF/A-2b compliant\n";
-        let (errors, warnings) = parse_stderr(stderr);
+        let stderr =
+            "GPL Ghostscript 10.02.0 (2024-05-02)\nPDF/A: This file is not PDF/A-2b compliant\n";
+        let (errors, _warnings) = parse_stderr(stderr);
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("PDF/A"));
     }

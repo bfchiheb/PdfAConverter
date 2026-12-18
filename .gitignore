@@ -42,7 +42,6 @@ Thumbs.db
 *.wmv
 
 # Rust
-Cargo.lock
 /target/
 **/*.rs.bk
 *.pdb
