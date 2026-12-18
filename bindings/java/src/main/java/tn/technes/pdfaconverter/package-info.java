@@ -22,5 +22,10 @@
  * <p>Methods on {@link tn.technes.pdfaconverter.PdfAConverter} are synchronized. A converter
  * instance may be shared between threads, though operations on the same
  * instance are serialized. {@code close()} is idempotent.
+ *
+ * <h2>Backend availability</h2>
+ * <p>The native library is bundled for Linux x86-64 and loaded automatically.
+ * Ghostscript must be installed or supplied with
+ * {@link tn.technes.pdfaconverter.PdfAConverter.Builder#ghostscriptPath(java.nio.file.Path)}.
  */
 package tn.technes.pdfaconverter;

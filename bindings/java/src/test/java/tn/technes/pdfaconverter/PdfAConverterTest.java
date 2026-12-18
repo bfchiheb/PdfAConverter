@@ -146,6 +146,19 @@ class PdfAConverterTest {
             ValidationResult result = converter.validate(missing);
             assertFalse(result.valid());
             assertNotNull(result.errorMessage());
+            assertNotNull(result.warnings());
+            assertTrue(result.warnings().isEmpty());
+        }
+    }
+
+    @Test
+    void testBuilderAcceptsGhostscriptPath(@TempDir Path tempDir) {
+        Path fakeGs = tempDir.resolve("gs");
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+            .ghostscriptPath(fakeGs)
+            .build()) {
+            assertNotNull(converter);
         }
     }
 }

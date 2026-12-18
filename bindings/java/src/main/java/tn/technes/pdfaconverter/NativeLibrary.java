@@ -1,7 +1,6 @@
 package tn.technes.pdfaconverter;
 
 import com.sun.jna.Library;
-import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
 import java.util.Arrays;
@@ -32,12 +31,14 @@ interface NativeLibrary extends Library {
         public String author;
         public String subject;
         public String creator;
+        public String ghostscript_path;
 
         @Override
         protected List<String> getFieldOrder() {
             return Arrays.asList(
                 "level", "validate", "embed_fonts", "compress",
-                "color_profile", "title", "author", "subject", "creator"
+                "color_profile", "title", "author", "subject", "creator",
+                "ghostscript_path"
             );
         }
     }
@@ -48,34 +49,44 @@ interface NativeLibrary extends Library {
         public byte success;
         public Pointer error_message;
         public Pointer output_path;
+        public Pointer warnings;
 
         @Override
         protected List<String> getFieldOrder() {
-            return Arrays.asList("success", "error_message", "output_path");
+            return Arrays.asList("success", "error_message", "output_path", "warnings");
         }
     }
 
     class PdfAValidationResult extends Structure {
         public byte valid;
+        public int pdf_a_level;
         public Pointer error_message;
+        public Pointer warnings;
 
         @Override
         protected List<String> getFieldOrder() {
-            return Arrays.asList("valid", "error_message");
+            return Arrays.asList("valid", "pdf_a_level", "error_message", "warnings");
         }
     }
 
     class PdfAInfoResult extends Structure {
         public int pages;
-        public byte has_title;
+        public int is_encrypted;
+        public int pdf_a_level;
         public Pointer title;
-        public byte has_author;
         public Pointer author;
+        public Pointer subject;
+        public Pointer creator;
+        public Pointer producer;
+        public Pointer creation_date;
         public Pointer error_message;
 
         @Override
         protected List<String> getFieldOrder() {
-            return Arrays.asList("pages", "has_title", "title", "has_author", "author", "error_message");
+            return Arrays.asList(
+                "pages", "is_encrypted", "pdf_a_level", "title", "author",
+                "subject", "creator", "producer", "creation_date", "error_message"
+            );
         }
     }
 
