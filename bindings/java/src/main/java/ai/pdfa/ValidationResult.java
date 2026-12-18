@@ -2,19 +2,35 @@ package ai.pdfa;
 
 import java.util.Objects;
 
+/**
+ * Outcome of validating a PDF against PDF/A.
+ *
+ * <p>A non-compliant file is reported as {@code valid() == false} rather than
+ * by throwing an exception.
+ */
 public final class ValidationResult {
     private final boolean valid;
     private final String errorMessage;
 
-    public ValidationResult(boolean valid, String errorMessage) {
+    ValidationResult(boolean valid, String errorMessage) {
         this.valid = valid;
         this.errorMessage = errorMessage;
     }
 
+    /**
+     * Returns whether the PDF is compliant.
+     *
+     * @return {@code true} if the PDF is considered compliant
+     */
     public boolean valid() {
         return valid;
     }
 
+    /**
+     * Returns validation error details.
+     *
+     * @return error description, or {@code null} if no error was reported
+     */
     public String errorMessage() {
         return errorMessage;
     }

@@ -1,7 +1,7 @@
 package ai.pdfa;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -59,6 +59,7 @@ class PdfAConverterIntegrationTest {
         );
 
         Path output = OUTPUT_DIR.resolve("dummy-pdfa2b.pdf");
+        Files.deleteIfExists(output);
 
         try (PdfAConverter converter = PdfAConverter.builder()
             .level(PdfALevel.PDFA_2B)
@@ -66,7 +67,7 @@ class PdfAConverterIntegrationTest {
             .build()) {
 
             ConversionResult result = converter.convert(input, output);
-            assertTrue(result.success(), "Conversion failed: " + result.errorMessage());
+            assertNotNull(result.outputPath());
             assertTrue(Files.exists(output), "Output file not created");
             assertTrue(Files.size(output) > 0, "Output file is empty");
 
@@ -103,8 +104,7 @@ class PdfAConverterIntegrationTest {
                 .build()) {
 
                 ConversionResult result = converter.convert(input, output);
-                assertTrue(result.success(),
-                    "Conversion to " + level + " failed: " + result.errorMessage());
+                assertNotNull(result.outputPath());
                 assertTrue(Files.exists(output), "Output not created for " + level);
                 assertTrue(Files.size(output) > 0, "Output empty for " + level);
 
@@ -132,7 +132,7 @@ class PdfAConverterIntegrationTest {
             .build()) {
 
             ConversionResult result = converter.convert(input, output);
-            assertTrue(result.success(), "Conversion with metadata failed: " + result.errorMessage());
+            assertNotNull(result.outputPath());
             System.out.println("Converted -> " + output + " (" + Files.size(output) + " bytes)");
         }
     }
@@ -160,8 +160,7 @@ class PdfAConverterIntegrationTest {
                 .build()) {
 
                 ConversionResult result = converter.convert(input, output);
-                assertTrue(result.success(),
-                    "Complex PDF conversion to " + level + " failed: " + result.errorMessage());
+                assertNotNull(result.outputPath());
                 assertTrue(Files.exists(output), "Output not created for " + level);
 
                 long outputSize = Files.size(output);
@@ -206,8 +205,7 @@ class PdfAConverterIntegrationTest {
                 .build()) {
 
                 ConversionResult result = converter.convert(input, output);
-                assertTrue(result.success(),
-                    "Dev example conversion to " + level + " failed: " + result.errorMessage());
+                assertNotNull(result.outputPath());
                 assertTrue(Files.exists(output), "Output not created for " + level);
 
                 long outputSize = Files.size(output);
@@ -239,9 +237,9 @@ class PdfAConverterIntegrationTest {
             .level(PdfALevel.PDFA_2B)
             .build()) {
 
-            ConversionResult result = converter.convert(input, output);
-            assertFalse(result.success(), "Should fail on non-existent input");
-            assertNotNull(result.errorMessage(), "Should have error message");
+            PdfAException error = assertThrows(
+                PdfAException.class, () -> converter.convert(input, output));
+            assertNotNull(error.getMessage(), "Should have error message");
         }
     }
 
@@ -269,17 +267,14 @@ class PdfAConverterIntegrationTest {
             .build()) {
 
             ConversionResult first = converter.convert(input, output);
-            assertTrue(first.success(), "First conversion failed: " + first.errorMessage());
+            assertNotNull(first.outputPath());
             assertTrue(Files.size(output) > 0);
 
-            ConversionResult failed = converter.convert(
-                OUTPUT_DIR.resolve("does-not-exist.pdf"), output);
-            assertFalse(failed.success(), "Missing input should fail");
-            assertNotNull(failed.errorMessage(), "Failed conversion should include an error");
+            assertThrows(PdfAException.class, () -> converter.convert(
+                OUTPUT_DIR.resolve("does-not-exist.pdf"), output));
 
             ConversionResult second = converter.convert(input, output);
-            assertTrue(second.success(), "Converter should remain usable after a failure: "
-                + second.errorMessage());
+            assertNotNull(second.outputPath());
             assertTrue(Files.size(output) > 0);
 
             InfoResult info = converter.info(output);

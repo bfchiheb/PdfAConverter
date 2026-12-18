@@ -2,25 +2,21 @@ package ai.pdfa;
 
 import java.util.Objects;
 
+/**
+ * Result of a successful PDF/A conversion.
+ */
 public final class ConversionResult {
-    private final boolean success;
-    private final String errorMessage;
     private final String outputPath;
 
-    public ConversionResult(boolean success, String errorMessage, String outputPath) {
-        this.success = success;
-        this.errorMessage = errorMessage;
-        this.outputPath = outputPath;
+    ConversionResult(String outputPath) {
+        this.outputPath = Objects.requireNonNull(outputPath, "outputPath");
     }
 
-    public boolean success() {
-        return success;
-    }
-
-    public String errorMessage() {
-        return errorMessage;
-    }
-
+    /**
+     * Returns the path of the converted file.
+     *
+     * @return output path reported by the native backend
+     */
     public String outputPath() {
         return outputPath;
     }
@@ -30,20 +26,16 @@ public final class ConversionResult {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         ConversionResult that = (ConversionResult) o;
-        return success == that.success
-            && Objects.equals(errorMessage, that.errorMessage)
-            && Objects.equals(outputPath, that.outputPath);
+        return Objects.equals(outputPath, that.outputPath);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(success, errorMessage, outputPath);
+        return Objects.hash(outputPath);
     }
 
     @Override
     public String toString() {
-        return "ConversionResult[success=" + success
-            + ", errorMessage=" + errorMessage
-            + ", outputPath=" + outputPath + "]";
+        return "ConversionResult[outputPath=" + outputPath + "]";
     }
 }
