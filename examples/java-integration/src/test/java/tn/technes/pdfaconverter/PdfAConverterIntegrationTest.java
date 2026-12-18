@@ -1,4 +1,4 @@
-package ai.pdfa;
+package tn.technes.pdfaconverter;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;

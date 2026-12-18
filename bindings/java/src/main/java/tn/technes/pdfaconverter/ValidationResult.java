@@ -1,4 +1,4 @@
-package ai.pdfa;
+package tn.technes.pdfaconverter;
 
 import java.util.Objects;
 
