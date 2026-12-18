@@ -2,33 +2,45 @@ package ai.pdfa;
 
 import java.util.Objects;
 
+/**
+ * Basic metadata returned for a PDF file.
+ */
 public final class InfoResult {
     private final int pages;
     private final String title;
     private final String author;
-    private final String errorMessage;
 
-    public InfoResult(int pages, String title, String author, String errorMessage) {
+    InfoResult(int pages, String title, String author) {
         this.pages = pages;
         this.title = title;
         this.author = author;
-        this.errorMessage = errorMessage;
     }
 
+    /**
+     * Returns the number of pages.
+     *
+     * @return page count, or {@code -1} if it could not be determined
+     */
     public int pages() {
         return pages;
     }
 
+    /**
+     * Returns the document title.
+     *
+     * @return title, or {@code null} if unavailable
+     */
     public String title() {
         return title;
     }
 
+    /**
+     * Returns the document author.
+     *
+     * @return author, or {@code null} if unavailable
+     */
     public String author() {
         return author;
-    }
-
-    public String errorMessage() {
-        return errorMessage;
     }
 
     @Override
@@ -38,20 +50,18 @@ public final class InfoResult {
         InfoResult that = (InfoResult) o;
         return pages == that.pages
             && Objects.equals(title, that.title)
-            && Objects.equals(author, that.author)
-            && Objects.equals(errorMessage, that.errorMessage);
+            && Objects.equals(author, that.author);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(pages, title, author, errorMessage);
+        return Objects.hash(pages, title, author);
     }
 
     @Override
     public String toString() {
         return "InfoResult[pages=" + pages
             + ", title=" + title
-            + ", author=" + author
-            + ", errorMessage=" + errorMessage + "]";
+            + ", author=" + author + "]";
     }
 }

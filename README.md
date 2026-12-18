@@ -84,6 +84,7 @@ mvn test
 ```java
 import ai.pdfa.ConversionResult;
 import ai.pdfa.PdfAConverter;
+import ai.pdfa.PdfAException;
 import ai.pdfa.PdfALevel;
 
 import java.nio.file.Path;
@@ -100,14 +101,20 @@ public class Example {
                 .build()) {
 
             ConversionResult result = converter.convert(input, output);
-            if (!result.success()) {
-                throw new IllegalStateException(
-                    "Conversion failed: " + result.errorMessage());
-            }
+            System.out.println("Converted: " + result.outputPath());
+        } catch (PdfAException e) {
+            System.err.println("Conversion failed: " + e.getMessage());
         }
     }
 }
 ```
+
+**Error handling**
+
+- `convert(...)` and `info(...)` throw `PdfAException` when an operation fails.
+- `validate(...)` returns a `ValidationResult`; a non-compliant file yields `valid() == false` instead of an exception.
+- Null arguments throw `NullPointerException`; operations after `close()` throw `IllegalStateException`.
+- `close()` is idempotent. Converter instances are thread-safe, with operations serialized per instance.
 
 ### Command line
 
