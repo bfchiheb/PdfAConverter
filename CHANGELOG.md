@@ -25,5 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Basic PDF structure checks before conversion and a PDF/A metadata pre-check during validation.
 - CI now runs Rust checks/tests and Java unit/integration tests on `develop` and pull requests.
 - Repository metadata now points to GitHub; `Cargo.lock` is tracked for reproducible builds.
+- Java `PdfAConverter` is now safe to close multiple times, rejects operations after close with `IllegalStateException`, validates null arguments, and always releases native result memory.
 
 [Unreleased]: https://github.com/bfchiheb/PdfAConverter/commits/develop

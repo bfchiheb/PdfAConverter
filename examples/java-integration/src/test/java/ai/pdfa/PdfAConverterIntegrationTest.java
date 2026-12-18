@@ -253,4 +253,38 @@ class PdfAConverterIntegrationTest {
         assertTrue(version.matches("\\d+\\.\\d+\\.\\d+"),
             "Version should be semver, got: " + version);
     }
+
+    @Test
+    void reuseConverterAcrossConversionsAndFailures() throws Exception {
+        URL resource = getClass().getResource("/dev-example.pdf");
+        assertNotNull(resource, "dev-example.pdf not found on classpath");
+        Path input = OUTPUT_DIR.resolve("reuse-dev-example.pdf");
+        Files.copy(resource.openStream(), input, StandardCopyOption.REPLACE_EXISTING);
+
+        Path output = OUTPUT_DIR.resolve("reuse-output.pdf");
+        Files.deleteIfExists(output);
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+            .level(PdfALevel.PDFA_2B)
+            .build()) {
+
+            ConversionResult first = converter.convert(input, output);
+            assertTrue(first.success(), "First conversion failed: " + first.errorMessage());
+            assertTrue(Files.size(output) > 0);
+
+            ConversionResult failed = converter.convert(
+                OUTPUT_DIR.resolve("does-not-exist.pdf"), output);
+            assertFalse(failed.success(), "Missing input should fail");
+            assertNotNull(failed.errorMessage(), "Failed conversion should include an error");
+
+            ConversionResult second = converter.convert(input, output);
+            assertTrue(second.success(), "Converter should remain usable after a failure: "
+                + second.errorMessage());
+            assertTrue(Files.size(output) > 0);
+
+            InfoResult info = converter.info(output);
+            assertTrue(info.pages() == -1 || info.pages() >= 1,
+                "Unexpected page count: " + info.pages());
+        }
+    }
 }

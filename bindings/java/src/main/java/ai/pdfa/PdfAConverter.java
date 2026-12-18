@@ -3,9 +3,12 @@ package ai.pdfa;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Objects;
 
 public class PdfAConverter implements AutoCloseable {
+    private static final String NATIVE_ENCODING = StandardCharsets.UTF_8.name();
     private static NativeLibrary NATIVE;
 
     private static synchronized NativeLibrary nativeLib() {
@@ -13,8 +16,10 @@ public class PdfAConverter implements AutoCloseable {
             try {
                 NATIVE = Native.load("pdfa_ffi", NativeLibrary.class);
             } catch (UnsatisfiedLinkError e) {
-                throw new PdfAException("Failed to load native library 'pdfa_ffi'. " +
-                    "Ensure it is on java.library.path.", e);
+                throw new PdfAException("Failed to load native library 'pdfa_ffi' for "
+                    + System.getProperty("os.name") + " ("
+                    + System.getProperty("os.arch") + "). Ensure a matching native library "
+                    + "is bundled in the JAR or available on java.library.path.", e);
             }
         }
         return NATIVE;
@@ -23,7 +28,10 @@ public class PdfAConverter implements AutoCloseable {
     public static String version() {
         Pointer ptr = nativeLib().pdfa_converter_version();
         try {
-            return ptr.getString(0);
+            if (ptr == null) {
+                throw new PdfAException("Native library returned no version string");
+            }
+            return ptr.getString(0, NATIVE_ENCODING);
         } finally {
             nativeLib().pdfa_free_string(ptr);
         }
@@ -48,7 +56,7 @@ public class PdfAConverter implements AutoCloseable {
         }
 
         public Builder level(PdfALevel level) {
-            this.level = level;
+            this.level = Objects.requireNonNull(level, "level");
             return this;
         }
 
@@ -113,79 +121,89 @@ public class PdfAConverter implements AutoCloseable {
         }
     }
 
-    private final Pointer handle;
+    private Pointer handle;
 
     PdfAConverter(Pointer handle) {
-        this.handle = handle;
+        this.handle = Objects.requireNonNull(handle, "handle");
     }
 
-    public ConversionResult convert(Path input, Path output) {
+    private synchronized Pointer requireOpen() {
+        if (handle == null) {
+            throw new IllegalStateException("Converter is closed");
+        }
+        return handle;
+    }
+
+    public synchronized ConversionResult convert(Path input, Path output) {
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(output, "output");
+        Pointer currentHandle = requireOpen();
+
         NativeLibrary.PdfAConversionResult nativeResult = new NativeLibrary.PdfAConversionResult();
-        nativeLib().pdfa_converter_convert(
-            handle, input.toString(), output.toString(), nativeResult
-        );
-        nativeResult.read();
+        try {
+            nativeLib().pdfa_converter_convert(
+                currentHandle, input.toString(), output.toString(), nativeResult
+            );
+            nativeResult.read();
 
-        String errorMessage = null;
-        if (nativeResult.error_message != null) {
-            errorMessage = nativeResult.error_message.getString(0);
+            String errorMessage = readString(nativeResult.error_message);
+            String outputPath = readString(nativeResult.output_path);
+
+            return new ConversionResult(
+                nativeResult.success != 0, errorMessage, outputPath
+            );
+        } finally {
+            nativeLib().pdfa_converter_free_result(nativeResult);
         }
-        String outputPath = null;
-        if (nativeResult.output_path != null) {
-            outputPath = nativeResult.output_path.getString(0);
-        }
-
-        nativeLib().pdfa_converter_free_result(nativeResult);
-
-        return new ConversionResult(
-            nativeResult.success != 0, errorMessage, outputPath
-        );
     }
 
-    public ValidationResult validate(Path input) {
+    public synchronized ValidationResult validate(Path input) {
+        Objects.requireNonNull(input, "input");
+        Pointer currentHandle = requireOpen();
+
         NativeLibrary.PdfAValidationResult nativeResult = new NativeLibrary.PdfAValidationResult();
-        nativeLib().pdfa_converter_validate(handle, input.toString(), nativeResult);
-        nativeResult.read();
+        try {
+            nativeLib().pdfa_converter_validate(currentHandle, input.toString(), nativeResult);
+            nativeResult.read();
 
-        String errorMessage = null;
-        if (nativeResult.error_message != null) {
-            errorMessage = nativeResult.error_message.getString(0);
+            return new ValidationResult(
+                nativeResult.valid != 0, readString(nativeResult.error_message)
+            );
+        } finally {
+            nativeLib().pdfa_converter_free_validation_result(nativeResult);
         }
-
-        nativeLib().pdfa_converter_free_validation_result(nativeResult);
-
-        return new ValidationResult(
-            nativeResult.valid != 0, errorMessage
-        );
     }
 
-    public InfoResult info(Path input) {
+    public synchronized InfoResult info(Path input) {
+        Objects.requireNonNull(input, "input");
+        Pointer currentHandle = requireOpen();
+
         NativeLibrary.PdfAInfoResult nativeResult = new NativeLibrary.PdfAInfoResult();
-        nativeLib().pdfa_converter_info(handle, input.toString(), nativeResult);
-        nativeResult.read();
+        try {
+            nativeLib().pdfa_converter_info(currentHandle, input.toString(), nativeResult);
+            nativeResult.read();
 
-        String title = null;
-        if (nativeResult.title != null) {
-            title = nativeResult.title.getString(0);
+            return new InfoResult(
+                nativeResult.pages,
+                readString(nativeResult.title),
+                readString(nativeResult.author),
+                readString(nativeResult.error_message)
+            );
+        } finally {
+            nativeLib().pdfa_converter_free_info_result(nativeResult);
         }
-        String author = null;
-        if (nativeResult.author != null) {
-            author = nativeResult.author.getString(0);
-        }
-        String errorMessage = null;
-        if (nativeResult.error_message != null) {
-            errorMessage = nativeResult.error_message.getString(0);
-        }
-
-        nativeLib().pdfa_converter_free_info_result(nativeResult);
-
-        return new InfoResult(nativeResult.pages, title, author, errorMessage);
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         if (handle != null) {
-            nativeLib().pdfa_converter_free(handle);
+            Pointer currentHandle = handle;
+            handle = null;
+            nativeLib().pdfa_converter_free(currentHandle);
         }
+    }
+
+    private static String readString(Pointer pointer) {
+        return pointer == null ? null : pointer.getString(0, NATIVE_ENCODING);
     }
 }
