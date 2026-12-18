@@ -9,7 +9,6 @@ use pdfa_ghostscript::GhostscriptConverter;
 #[allow(clippy::too_many_arguments)]
 pub fn build_converter(
     level: PdfALevel,
-    validate: bool,
     embed_fonts: Option<bool>,
     compress: Option<bool>,
     color_profile: Option<String>,
@@ -19,7 +18,7 @@ pub fn build_converter(
     creator: Option<String>,
     ghostscript_path: Option<PathBuf>,
 ) -> GhostscriptConverter {
-    let mut builder = ConversionOptions::builder().level(level).validate(validate);
+    let mut builder = ConversionOptions::builder().level(level);
 
     if let Some(v) = embed_fonts {
         builder = builder.embed_fonts(v);
@@ -56,7 +55,6 @@ pub fn run_convert(
     input: PathBuf,
     output: PathBuf,
     level: PdfALevel,
-    validate: bool,
     embed_fonts: Option<bool>,
     compress: Option<bool>,
     color_profile: Option<String>,
@@ -72,7 +70,6 @@ pub fn run_convert(
 
     let converter = build_converter(
         level,
-        validate,
         embed_fonts,
         compress,
         color_profile,
@@ -97,56 +94,6 @@ pub fn run_convert(
             eprintln!("Error: {}", e);
         }
         anyhow::bail!("Conversion failed");
-    }
-
-    if validate {
-        info!("Validating {} against PDF/A {:?} ...", output.display(), level);
-        let val_result = converter.validate(&output)?;
-        if val_result.valid {
-            println!("✓ Validation passed: {} is PDF/A {:?} compliant", output.display(), level);
-        } else {
-            println!(
-                "✗ Validation failed: {} is not PDF/A {:?} compliant",
-                output.display(),
-                level
-            );
-            for e in &val_result.errors {
-                eprintln!("  Validation error: {}", e);
-            }
-        }
-    }
-
-    Ok(())
-}
-
-pub fn run_validate(
-    input: PathBuf,
-    level: PdfALevel,
-    ghostscript_path: Option<PathBuf>,
-) -> Result<()> {
-    if !input.exists() {
-        anyhow::bail!("Input file does not exist: {}", input.display());
-    }
-
-    let options = ConversionOptions::builder().level(level).validate(true).build();
-
-    let converter = match ghostscript_path {
-        Some(p) => GhostscriptConverter::new(options).with_ghostscript_path(p),
-        None => GhostscriptConverter::new(options),
-    };
-
-    info!("Validating {} against PDF/A {:?} ...", input.display(), level);
-
-    let result = converter.validate(&input)?;
-
-    if result.valid {
-        println!("✓ {} is PDF/A {:?} compliant", input.display(), level);
-    } else {
-        println!("✗ {} is NOT PDF/A {:?} compliant", input.display(), level);
-        for e in &result.errors {
-            eprintln!("  Error: {}", e);
-        }
-        anyhow::bail!("Validation failed");
     }
 
     Ok(())

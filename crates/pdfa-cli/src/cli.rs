@@ -18,8 +18,6 @@ pub enum Commands {
         output: PathBuf,
         #[arg(short, long, value_enum, default_value = "2b")]
         level: PdfALevelCli,
-        #[arg(short, long)]
-        validate: bool,
         #[arg(long)]
         embed_fonts: Option<bool>,
         #[arg(long)]
@@ -34,14 +32,6 @@ pub enum Commands {
         subject: Option<String>,
         #[arg(long)]
         creator: Option<String>,
-        #[arg(long)]
-        ghostscript_path: Option<PathBuf>,
-    },
-    Validate {
-        #[arg(short, long)]
-        input: PathBuf,
-        #[arg(short, long, value_enum, default_value = "2b")]
-        level: PdfALevelCli,
         #[arg(long)]
         ghostscript_path: Option<PathBuf>,
     },

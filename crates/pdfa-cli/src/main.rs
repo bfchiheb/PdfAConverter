@@ -12,7 +12,6 @@ fn main() -> Result<()> {
             input,
             output,
             level,
-            validate,
             embed_fonts,
             compress,
             color_profile,
@@ -25,7 +24,6 @@ fn main() -> Result<()> {
             input,
             output,
             level.into(),
-            validate,
             embed_fonts,
             compress,
             color_profile,
@@ -35,9 +33,6 @@ fn main() -> Result<()> {
             creator,
             ghostscript_path,
         ),
-        Commands::Validate { input, level, ghostscript_path } => {
-            commands::run_validate(input, level.into(), ghostscript_path)
-        }
         Commands::Info { input, ghostscript_path } => commands::run_info(input, ghostscript_path),
     };
 

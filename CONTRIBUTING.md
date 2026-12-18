@@ -24,7 +24,7 @@ This project is licensed under the MIT License. By submitting a pull request or 
 Prerequisites:
 
 - Rust 1.70+ (`rustup`)
-- Ghostscript 10.x on `PATH`
+- Ghostscript 10.x on `PATH` (with its ICC profiles)
 - JDK 11+ and Maven 3.8+ for Java wrapper work
 
 Build and test the Rust workspace:
