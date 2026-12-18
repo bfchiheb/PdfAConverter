@@ -1,9 +1,9 @@
-/// Build Ghostscript command-line arguments for PDF/A conversion.
+//! Build Ghostscript command-line arguments for PDF/A conversion.
+
 use std::path::Path;
 
+use pdfa_core::options::ConversionOptions;
 use pdfa_core::types::PdfALevel;
-
-use crate::platform::null_device;
 
 /// The PDF/A level discriminator value passed to `-dPDFA=`.
 pub fn pdfa_code(level: PdfALevel) -> &'static str {
@@ -14,39 +14,34 @@ pub fn pdfa_code(level: PdfALevel) -> &'static str {
     }
 }
 
-/// Whether the level requires tagged PDF (PDF/A-1a, 2a, 3a).
-pub fn requires_tagged(level: PdfALevel) -> bool {
-    matches!(level, PdfALevel::PdfA1a | PdfALevel::PdfA2a | PdfALevel::PdfA3a)
-}
-
-/// Whether the level requires Unicode mapping (PDF/A-2u, 3u).
-pub fn requires_unicode(level: PdfALevel) -> bool {
-    matches!(level, PdfALevel::PdfA2u | PdfALevel::PdfA3u)
-}
-
-/// Build the core Ghostscript arguments for PDF/A conversion.
+/// Build the arguments for a PDF/A conversion.
+///
+/// A PDF/A prefix file containing the output intent and an explicit ICC
+/// profile are required for compliant output.
 pub fn build_convert_args(
     input: &Path,
     output: &Path,
-    level: PdfALevel,
-    embed_fonts: bool,
-    compress: bool,
-    color_profile: Option<&str>,
+    options: &ConversionOptions,
+    icc_profile: &Path,
+    prefix_path: &Path,
 ) -> Vec<String> {
     let mut args = vec![
         "-dNOPAUSE".into(),
         "-dBATCH".into(),
         "-dSAFER".into(),
+        format!("--permit-file-read={}", icc_profile.display()),
         "-sDEVICE=pdfwrite".into(),
         format!("-sOutputFile={}", output.display()),
-        format!("-dPDFA={}", pdfa_code(level)),
+        format!("-dPDFA={}", pdfa_code(options.level)),
+        "-sColorConversionStrategy=RGB".into(),
+        "-dPDFACompatibilityPolicy=1".into(),
     ];
 
-    if embed_fonts {
+    if options.embed_fonts {
         args.push("-dEmbedAllFonts=true".into());
     }
 
-    if compress {
+    if options.compress {
         args.push("-dCompressPages=true".into());
         args.push("-dAutoFilterColorImages=true".into());
         args.push("-dAutoFilterGrayImages=true".into());
@@ -62,54 +57,82 @@ pub fn build_convert_args(
         args.push("-dMonoImageResolution=300".into());
     }
 
-    if let Some(profile) = color_profile {
-        args.push("-sColorConversionStrategy=/UseDeviceIndependentColor".into());
-        args.push(format!("-sDefaultRGBProfile={}", profile));
-        args.push(format!("-sDefaultCMYKProfile={}", profile));
-    }
-
-    if requires_tagged(level) {
-        args.push("-dPDFMARKWORKS=true".into());
-    }
-
-    if requires_unicode(level) {
-        args.push("-dProcessColorModel=/DeviceRGB".into());
-    }
-
-    args.push("-dPDFACompatibilityPolicy=1".into());
-
+    args.push(prefix_path.display().to_string());
     args.push(input.display().to_string());
+
+    if let Some(docinfo) = build_docinfo_pdfmark(options) {
+        args.push("-c".into());
+        args.push(docinfo);
+    }
 
     args
 }
 
-/// Build arguments for validating a PDF against a PDF/A level.
-pub fn build_validate_args(input: &Path, level: PdfALevel) -> Vec<String> {
-    vec![
-        "-dNOPAUSE".into(),
-        "-dBATCH".into(),
-        "-dSAFER".into(),
-        "-sDEVICE=pdfwrite".into(),
-        format!("-dPDFA={}", pdfa_code(level)),
-        "-dPDFACompatibilityPolicy=1".into(),
-        format!("-sOutputFile={}", null_device()),
-        input.display().to_string(),
-    ]
+/// Build the PostScript prefix that declares the PDF/A output intent.
+pub fn build_pdfa_prefix(icc_profile: &Path, components: u8) -> String {
+    let icc_path = escape_ps_string(&icc_profile.display().to_string());
+    format!(
+        "%!\n\
+         /ICCProfile ({icc_path}) def\n\
+         [/_objdef {{icc_PDFA}} /type /stream /OBJ pdfmark\n\
+         [{{icc_PDFA}} << /N {components} >> /PUT pdfmark\n\
+         [{{icc_PDFA}} ICCProfile (r) file /PUT pdfmark\n\
+         [/_objdef {{OutputIntent_PDFA}} /type /dict /OBJ pdfmark\n\
+         [{{OutputIntent_PDFA}} << /Type /OutputIntent /S /GTS_PDFA1 \
+         /DestOutputProfile {{icc_PDFA}} /OutputConditionIdentifier (sRGB) >> /PUT pdfmark\n\
+         [{{Catalog}} << /OutputIntents [ {{OutputIntent_PDFA}} ] >> /PUT pdfmark\n"
+    )
 }
 
-/// Build arguments for extracting basic PDF info (page count).
-pub fn build_info_args(input: &Path) -> Vec<String> {
-    vec![
-        "-dNOPAUSE".into(),
-        "-dBATCH".into(),
-        "-dSAFER".into(),
-        "-dNODISPLAY".into(),
-        "-c".into(),
-        format!(
-            "({}) (r) file runpdfbegin pdfpagecount = quit",
-            input.display().to_string().replace('\\', "/").replace('(', "\\(").replace(')', "\\)")
-        ),
-    ]
+/// Build an optional PDFMARK command that writes document metadata.
+pub fn build_docinfo_pdfmark(options: &ConversionOptions) -> Option<String> {
+    let mut entries = Vec::new();
+
+    if let Some(title) = &options.title {
+        entries.push(format!("/Title {}", pdfmark_string(title)));
+    }
+    if let Some(author) = &options.author {
+        entries.push(format!("/Author {}", pdfmark_string(author)));
+    }
+    if let Some(subject) = &options.subject {
+        entries.push(format!("/Subject {}", pdfmark_string(subject)));
+    }
+    if let Some(creator) = &options.creator {
+        entries.push(format!("/Creator {}", pdfmark_string(creator)));
+    }
+
+    if entries.is_empty() {
+        None
+    } else {
+        Some(format!("[ {} /DOCINFO pdfmark", entries.join(" ")))
+    }
+}
+
+fn escape_ps_string(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '\\' => escaped.push_str("\\\\"),
+            '(' => escaped.push_str("\\("),
+            ')' => escaped.push_str("\\)"),
+            '\r' | '\n' => escaped.push(' '),
+            _ => escaped.push(ch),
+        }
+    }
+    escaped
+}
+
+fn pdfmark_string(value: &str) -> String {
+    if value.is_ascii() {
+        format!("({})", escape_ps_string(value))
+    } else {
+        let mut hex = String::from("<FEFF");
+        for unit in value.encode_utf16() {
+            hex.push_str(&format!("{unit:04X}"));
+        }
+        hex.push('>');
+        hex
+    }
 }
 
 #[cfg(test)]
@@ -126,33 +149,14 @@ mod tests {
     }
 
     #[test]
-    fn test_requires_tagged() {
-        assert!(requires_tagged(PdfALevel::PdfA1a));
-        assert!(requires_tagged(PdfALevel::PdfA2a));
-        assert!(requires_tagged(PdfALevel::PdfA3a));
-        assert!(!requires_tagged(PdfALevel::PdfA1b));
-        assert!(!requires_tagged(PdfALevel::PdfA2b));
-        assert!(!requires_tagged(PdfALevel::PdfA2u));
-    }
-
-    #[test]
-    fn test_requires_unicode() {
-        assert!(requires_unicode(PdfALevel::PdfA2u));
-        assert!(requires_unicode(PdfALevel::PdfA3u));
-        assert!(!requires_unicode(PdfALevel::PdfA1b));
-        assert!(!requires_unicode(PdfALevel::PdfA2b));
-        assert!(!requires_unicode(PdfALevel::PdfA2a));
-    }
-
-    #[test]
     fn test_build_convert_args_basic() {
+        let options = ConversionOptions::default();
         let args = build_convert_args(
             Path::new("/tmp/in.pdf"),
             Path::new("/tmp/out.pdf"),
-            PdfALevel::PdfA2b,
-            true,
-            true,
-            None,
+            &options,
+            Path::new("/tmp/srgb.icc"),
+            Path::new("/tmp/prefix.ps"),
         );
 
         assert!(args.contains(&"-dNOPAUSE".into()));
@@ -160,69 +164,70 @@ mod tests {
         assert!(args.contains(&"-dSAFER".into()));
         assert!(args.contains(&"-sDEVICE=pdfwrite".into()));
         assert!(args.contains(&"-dPDFA=2".into()));
+        assert!(args.contains(&"-sColorConversionStrategy=RGB".into()));
         assert!(args.contains(&"-dEmbedAllFonts=true".into()));
         assert!(args.contains(&"-dPDFACompatibilityPolicy=1".into()));
+        assert!(args.contains(&"--permit-file-read=/tmp/srgb.icc".into()));
         assert!(args.iter().any(|a| a.starts_with("-sOutputFile=")));
+        assert!(args.contains(&"/tmp/prefix.ps".into()));
         assert!(args.contains(&"/tmp/in.pdf".into()));
+        assert!(!args.contains(&"-dPDFMARKWORKS=true".into()));
     }
 
     #[test]
-    fn test_build_convert_args_tagged() {
+    fn test_build_convert_args_with_metadata() {
+        let options = ConversionOptions::builder()
+            .title("Test (Document)")
+            .author("Alice")
+            .subject("Testing")
+            .creator("JUnit")
+            .build();
         let args = build_convert_args(
             Path::new("in.pdf"),
             Path::new("out.pdf"),
-            PdfALevel::PdfA1a,
-            true,
-            false,
-            None,
+            &options,
+            Path::new("srgb.icc"),
+            Path::new("prefix.ps"),
         );
 
-        assert!(args.contains(&"-dPDFMARKWORKS=true".into()));
+        let c_index = args.iter().position(|a| a == "-c").expect("-c metadata script");
+        let script = &args[c_index + 1];
+        assert!(script.contains("/Title (Test \\(Document\\))"));
+        assert!(script.contains("/Author (Alice)"));
+        assert!(script.contains("/DOCINFO pdfmark"));
     }
 
     #[test]
-    fn test_build_convert_args_color_profile() {
-        let args = build_convert_args(
-            Path::new("in.pdf"),
-            Path::new("out.pdf"),
-            PdfALevel::PdfA2b,
-            true,
-            false,
-            Some("sRGB.icc"),
-        );
-
-        assert!(args.iter().any(|a| a.contains("sRGB.icc")));
-        assert!(args.contains(&"-sColorConversionStrategy=/UseDeviceIndependentColor".into()));
+    fn test_build_pdfa_prefix() {
+        let prefix = build_pdfa_prefix(Path::new("/tmp/srgb.icc"), 3);
+        assert!(prefix.contains("/ICCProfile (/tmp/srgb.icc)"));
+        assert!(prefix.contains("<< /N 3 >>"));
+        assert!(prefix.contains("/GTS_PDFA1"));
+        assert!(prefix.contains("/OutputIntents"));
     }
 
     #[test]
-    fn test_build_validate_args() {
-        let args = build_validate_args(Path::new("/tmp/in.pdf"), PdfALevel::PdfA2b);
-
-        assert!(args.contains(&"-dPDFA=2".into()));
-        assert!(args.iter().any(|a| a.starts_with("-sOutputFile=")));
-        assert!(args.contains(&"/tmp/in.pdf".into()));
+    fn test_build_docinfo_pdfmark_none_when_empty() {
+        assert!(build_docinfo_pdfmark(&ConversionOptions::default()).is_none());
     }
 
     #[test]
-    fn test_build_info_args() {
-        let args = build_info_args(Path::new("/tmp/doc.pdf"));
-
-        assert!(args.contains(&"-dNODISPLAY".into()));
-        assert!(args.contains(&"-c".into()));
-        assert!(args.iter().any(|a| a.contains("runpdfbegin")));
-        assert!(args.iter().any(|a| a.contains("pdfpagecount")));
+    fn test_docinfo_unicode_uses_utf16_hex() {
+        let options = ConversionOptions::builder().title("Résumé").build();
+        let script = build_docinfo_pdfmark(&options).unwrap();
+        assert!(script.contains("<FEFF"));
+        assert!(script.contains("/Title"));
     }
 
     #[test]
     fn test_convert_args_not_compress() {
+        let options = ConversionOptions::builder().compress(false).build();
         let args = build_convert_args(
             Path::new("in.pdf"),
             Path::new("out.pdf"),
-            PdfALevel::PdfA2b,
-            true,
-            false,
-            None,
+            &options,
+            Path::new("srgb.icc"),
+            Path::new("prefix.ps"),
         );
 
         assert!(!args.contains(&"-dDownsampleColorImages=true".into()));

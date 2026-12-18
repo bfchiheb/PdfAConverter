@@ -27,7 +27,6 @@ typedef struct PdfAConverter PdfAConverter;
 /* ── Configuration ────────────────────────────────────────────────── */
 typedef struct {
     PdfALevel level;             /* one of PDFA_LEVEL_*; invalid values fail creation */
-    bool      validate;
     bool      embed_fonts;
     bool      compress;
     const char *color_profile;   /* nullable */
@@ -49,13 +48,6 @@ typedef struct {
     char  *output_path;     /* free with pdfa_converter_free_result */
     char  *warnings;        /* newline-separated; free with pdfa_converter_free_result */
 } PdfAConversionResult;
-
-typedef struct {
-    bool    valid;
-    int32_t pdf_a_level;    /* -1 if none, otherwise a PdfALevel value */
-    char   *error_message;  /* free with pdfa_converter_free_validation_result */
-    char   *warnings;       /* newline-separated; free with pdfa_converter_free_validation_result */
-} PdfAValidationResult;
 
 typedef struct {
     int32_t pages;          /* -1 if unknown */
@@ -98,18 +90,6 @@ void pdfa_converter_convert(
 
 /* Free strings inside a PdfAConversionResult and reset them to NULL. */
 void pdfa_converter_free_result(PdfAConversionResult *result);
-
-/* Validate a PDF against a PDF/A level. result must not be NULL. Null paths are
-   reported as an invalid result. The caller must call
-   pdfa_converter_free_validation_result. */
-void pdfa_converter_validate(
-    PdfAConverter         *converter,
-    const char            *input_path,
-    PdfAValidationResult  *result
-);
-
-/* Free strings inside a PdfAValidationResult and reset them to NULL. */
-void pdfa_converter_free_validation_result(PdfAValidationResult *result);
 
 /* Extract info from a PDF file. result must not be NULL. Null paths are
    reported as an error result. The caller must call

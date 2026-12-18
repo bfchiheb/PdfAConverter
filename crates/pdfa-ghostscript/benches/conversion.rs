@@ -1,20 +1,23 @@
 use criterion::{criterion_group, criterion_main, Criterion};
 
 fn bench_build_args(c: &mut Criterion) {
+    use pdfa_core::options::ConversionOptions;
     use pdfa_core::types::PdfALevel;
     use pdfa_ghostscript::args::build_convert_args;
 
     let input = std::path::Path::new("/tmp/test.pdf");
     let output = std::path::Path::new("/tmp/test.pdfa");
+    let icc = std::path::Path::new("/tmp/srgb.icc");
+    let prefix = std::path::Path::new("/tmp/prefix.ps");
+    let options_2b = ConversionOptions::builder().level(PdfALevel::PdfA2b).compress(false).build();
+    let options_3u = ConversionOptions::builder().level(PdfALevel::PdfA3u).compress(true).build();
 
     c.bench_function("build_convert_args_pdfa2b", |b| {
-        b.iter(|| build_convert_args(input, output, PdfALevel::PdfA2b, true, false, None))
+        b.iter(|| build_convert_args(input, output, &options_2b, icc, prefix))
     });
 
     c.bench_function("build_convert_args_pdfa3u_compressed", |b| {
-        b.iter(|| {
-            build_convert_args(input, output, PdfALevel::PdfA3u, true, true, Some("sRGB.icc"))
-        })
+        b.iter(|| build_convert_args(input, output, &options_3u, icc, prefix))
     });
 }
 

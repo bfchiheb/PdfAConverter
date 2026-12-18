@@ -8,7 +8,7 @@ pub mod types;
 
 pub use error::{PdfAError, Result};
 pub use options::ConversionOptions;
-pub use types::{ConversionResult, PdfALevel, PdfInfo, ValidationResult};
+pub use types::{ConversionResult, PdfALevel, PdfInfo};
 
 /// Backend-agnostic PDF/A converter trait.
 ///
@@ -26,9 +26,6 @@ pub trait Converter: Send + Sync {
         output: &std::path::Path,
     ) -> Result<ConversionResult>;
 
-    /// Validate whether `input` already conforms to the configured PDF/A level.
-    fn validate(&self, input: &std::path::Path) -> Result<ValidationResult>;
-
     /// Extract metadata from a PDF file.
     fn info(&self, input: &std::path::Path) -> Result<PdfInfo>;
 }
@@ -42,13 +39,11 @@ mod tests {
     fn test_conversion_options_builder() {
         let opts = ConversionOptions::builder()
             .level(PdfALevel::PdfA2b)
-            .validate(true)
             .embed_fonts(false)
             .compress(true)
             .build();
 
         assert_eq!(opts.level, PdfALevel::PdfA2b);
-        assert!(opts.validate);
         assert!(!opts.embed_fonts);
         assert!(opts.compress);
     }
@@ -57,7 +52,6 @@ mod tests {
     fn test_conversion_options_default() {
         let opts = ConversionOptions::default();
         assert_eq!(opts.level, PdfALevel::PdfA2b);
-        assert!(!opts.validate);
         assert!(opts.embed_fonts);
         assert!(opts.compress);
     }
@@ -147,32 +141,6 @@ mod tests {
         let json = serde_json::to_string(&r).unwrap();
         let deserialized: ConversionResult = serde_json::from_str(&json).unwrap();
         assert_eq!(r.success, deserialized.success);
-    }
-
-    #[test]
-    fn test_validation_result() {
-        let r = ValidationResult {
-            valid: true,
-            pdf_a_level: Some(PdfALevel::PdfA2b),
-            errors: vec![],
-            warnings: vec![],
-        };
-
-        assert!(r.valid);
-        assert_eq!(r.pdf_a_level, Some(PdfALevel::PdfA2b));
-    }
-
-    #[test]
-    fn test_validation_result_with_errors() {
-        let r = ValidationResult {
-            valid: false,
-            pdf_a_level: None,
-            errors: vec!["missing font".into()],
-            warnings: vec![],
-        };
-
-        assert!(!r.valid);
-        assert_eq!(r.errors.len(), 1);
     }
 
     #[test]

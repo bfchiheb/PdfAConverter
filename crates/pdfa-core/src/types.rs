@@ -67,24 +67,3 @@ impl ConversionResult {
         Self { success: false, output_path: None, warnings: Vec::new(), errors }
     }
 }
-
-/// Outcome of a validation operation.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct ValidationResult {
-    pub valid: bool,
-    pub pdf_a_level: Option<PdfALevel>,
-    pub errors: Vec<String>,
-    pub warnings: Vec<String>,
-}
-
-impl ValidationResult {
-    /// `true` when valid and no errors are present.
-    pub fn is_valid(&self) -> bool {
-        self.valid && self.errors.is_empty()
-    }
-
-    /// `true` when at least one warning was emitted.
-    pub fn has_warnings(&self) -> bool {
-        !self.warnings.is_empty()
-    }
-}

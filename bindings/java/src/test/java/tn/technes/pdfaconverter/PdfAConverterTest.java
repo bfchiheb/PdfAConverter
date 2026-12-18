@@ -43,7 +43,6 @@ class PdfAConverterTest {
     void testBuilderChaining() {
         PdfAConverter.Builder builder = PdfAConverter.builder()
             .level(PdfALevel.PDFA_3B)
-            .validate(true)
             .embedFonts(false)
             .compress(false)
             .title("Test Document")
@@ -71,7 +70,6 @@ class PdfAConverterTest {
         assertDoesNotThrow(() -> {
             PdfAConverter converter = PdfAConverter.builder()
                 .level(PdfALevel.PDFA_2B)
-                .validate(true)
                 .build();
             assertNotNull(converter);
             converter.close();
@@ -95,7 +93,6 @@ class PdfAConverterTest {
         Path output = tempDir.resolve("output.pdf");
 
         assertThrows(IllegalStateException.class, () -> converter.convert(input, output));
-        assertThrows(IllegalStateException.class, () -> converter.validate(input));
         assertThrows(IllegalStateException.class, () -> converter.info(input));
     }
 
@@ -106,7 +103,6 @@ class PdfAConverterTest {
 
             assertThrows(NullPointerException.class, () -> converter.convert(null, file));
             assertThrows(NullPointerException.class, () -> converter.convert(file, null));
-            assertThrows(NullPointerException.class, () -> converter.validate(null));
             assertThrows(NullPointerException.class, () -> converter.info(null));
         }
     }
@@ -135,19 +131,6 @@ class PdfAConverterTest {
             PdfAException error = assertThrows(PdfAException.class, () -> converter.info(missing));
             assertNotNull(error.getMessage());
             assertFalse(error.getMessage().isEmpty());
-        }
-    }
-
-    @Test
-    void testValidateMissingInputReportsInvalid(@TempDir Path tempDir) {
-        try (PdfAConverter converter = PdfAConverter.builder().build()) {
-            Path missing = tempDir.resolve("missing.pdf");
-
-            ValidationResult result = converter.validate(missing);
-            assertFalse(result.valid());
-            assertNotNull(result.errorMessage());
-            assertNotNull(result.warnings());
-            assertTrue(result.warnings().isEmpty());
         }
     }
 

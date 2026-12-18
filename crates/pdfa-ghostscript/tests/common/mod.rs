@@ -4,49 +4,62 @@
 
 use std::path::Path;
 
-/// Generate a minimal valid PDF with one blank page.
-pub fn create_minimal_pdf(path: &Path) {
-    let pdf = b"\
-%PDF-1.4
-1 0 obj
-<< /Type /Catalog /Pages 2 0 R >>
-endobj
-2 0 obj
-<< /Type /Pages /Kids [3 0 R] /Count 1 >>
-endobj
-3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>
-endobj
-xref
-0 4
-0000000000 65535 f 
-0000000009 00000 n 
-0000000058 00000 n 
-0000000115 00000 n 
-trailer
-<< /Size 4 /Root 1 0 R >>
-startxref
-190
-%%EOF";
-    std::fs::write(path, pdf).expect("failed to write minimal PDF");
+fn assemble_pdf(path: &Path, objects: &[String]) {
+    assemble_pdf_with_trailer(path, objects, "");
 }
 
-/// Generate a PDF with document info metadata.
+fn assemble_pdf_with_trailer(path: &Path, objects: &[String], trailer_extra: &str) {
+    let mut pdf = String::from("%PDF-1.4\n");
+    let mut offsets = Vec::with_capacity(objects.len());
+
+    for (index, body) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.push_str(&format!("{} 0 obj\n{}\nendobj\n", index + 1, body));
+    }
+
+    let xref_offset = pdf.len();
+    pdf.push_str(&format!("xref\n0 {}\n", objects.len() + 1));
+    pdf.push_str("0000000000 65535 f \n");
+    for offset in &offsets {
+        pdf.push_str(&format!("{:010} 00000 n \n", offset));
+    }
+    pdf.push_str(&format!(
+        "trailer\n<< /Size {} /Root 1 0 R {} >>\nstartxref\n{}\n%%EOF\n",
+        objects.len() + 1,
+        trailer_extra,
+        xref_offset
+    ));
+
+    std::fs::write(path, pdf.as_bytes()).expect("failed to write PDF");
+}
+
+/// Generate a minimal valid PDF with one blank page.
+pub fn create_minimal_pdf(path: &Path) {
+    let objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>".to_string(),
+    ];
+    assemble_pdf(path, &objects);
+}
+
+/// Generate a minimal PDF with document info metadata.
+pub fn create_pdf_with_info(path: &Path) {
+    let objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>".to_string(),
+        "<< /Title (Test Document) /Author (Alice) /Subject (Testing) \
+         /Creator (JUnit) /Producer (PdfAConverter Tests) \
+         /CreationDate (D:20260101000000Z) >>"
+            .to_string(),
+    ];
+    assemble_pdf_with_trailer(path, &objects, "/Info 4 0 R");
+}
+
+/// Generate a PDF with XMP document metadata referenced from the catalog.
 pub fn create_pdf_with_metadata(path: &Path) {
-    let pdf = b"\
-%PDF-1.4
-1 0 obj
-<< /Type /Catalog /Pages 2 0 R >>
-endobj
-2 0 obj
-<< /Type /Pages /Kids [3 0 R] /Count 1 >>
-endobj
-3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>
-endobj
-4 0 obj
-<< /Type /Metadata /Subtype /XML /Length 1000 >>
-stream
+    let xmp = "\
 <?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>
 <x:xmpmeta xmlns:x='adobe:ns:meta/'>
   <rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>
@@ -57,74 +70,32 @@ stream
     </rdf:Description>
   </rdf:RDF>
 </x:xmpmeta>
-<?xpacket end='w'?>
-endstream
-endobj
-xref
-0 5
-0000000000 65535 f 
-0000000009 00000 n 
-0000000058 00000 n 
-0000000115 00000 n 
-0000000175 00000 n 
-trailer
-<< /Size 5 /Root 1 0 R >>
-startxref
-755
-%%EOF";
-    std::fs::write(path, pdf).expect("failed to write PDF with metadata");
+<?xpacket end='w'?>";
+
+    let objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R /Metadata 4 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>".to_string(),
+        format!(
+            "<< /Type /Metadata /Subtype /XML /Length {} >>\nstream\n{}\nendstream",
+            xmp.len(),
+            xmp
+        ),
+    ];
+    assemble_pdf(path, &objects);
 }
 
 /// Generate a multi-page PDF.
 pub fn create_multi_page_pdf(path: &Path, page_count: usize) {
-    let mut pdf = Vec::new();
-    pdf.extend_from_slice(b"%PDF-1.4\n");
-    pdf.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-
     let kids: Vec<String> = (0..page_count).map(|i| format!("{} 0 R", 3 + i)).collect();
-    let pages_entry = format!(
-        "2 0 obj\n<< /Type /Pages /Kids [{}] /Count {} >>\nendobj\n",
-        kids.join(" "),
-        page_count
-    );
-    pdf.extend_from_slice(pages_entry.as_bytes());
-
-    for i in 0..page_count {
-        let page = format!(
-            "{} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n",
-            3 + i
-        );
-        pdf.extend_from_slice(page.as_bytes());
-    }
-
-    let xref_offset = pdf.len();
-    let obj_count = page_count + 3;
-    let mut xref = format!("xref\n0 {}\n0000000000 65535 f \n", obj_count);
-
-    let mut pos = b"%PDF-1.4\n".len();
-    let obj1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".len();
-    let pages_len = pages_entry.len();
-
-    xref.push_str(&format!("{:010} 00000 n \n", pos));
-    pos += obj1;
-    xref.push_str(&format!("{:010} 00000 n \n", pos));
-    pos += pages_len;
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), page_count),
+    ];
     for _ in 0..page_count {
-        let page_len = format!(
-            "{} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n",
-            3 + 1
-        )
-        .len();
-        xref.push_str(&format!("{:010} 00000 n \n", pos));
-        pos += page_len;
+        objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>".to_string());
     }
-
-    xref.push_str(&format!(
-        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n",
-        obj_count, xref_offset
-    ));
-    pdf.extend_from_slice(xref.as_bytes());
-    std::fs::write(path, pdf).expect("failed to write multi-page PDF");
+    assemble_pdf(path, &objects);
 }
 
 /// Check if Ghostscript is available.

@@ -77,14 +77,6 @@ fn test_convert_rejects_missing_input() {
 }
 
 #[test]
-fn test_validate_rejects_missing_input() {
-    let opts = ConversionOptions::default();
-    let c = GhostscriptConverter::new(opts);
-    let result = c.validate(std::path::Path::new("/nonexistent/input.pdf"));
-    assert!(result.is_err());
-}
-
-#[test]
 fn test_info_rejects_missing_input() {
     let opts = ConversionOptions::default();
     let c = GhostscriptConverter::new(opts);

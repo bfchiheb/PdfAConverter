@@ -7,8 +7,6 @@ use crate::types::PdfALevel;
 pub struct ConversionOptions {
     /// Target PDF/A conformance level.
     pub level: PdfALevel,
-    /// Run validation after conversion when `true`.
-    pub validate: bool,
     /// Embed all fonts in the output when `true`.
     pub embed_fonts: bool,
     /// Compress page content streams when `true`.
@@ -29,7 +27,6 @@ impl Default for ConversionOptions {
     fn default() -> Self {
         Self {
             level: PdfALevel::PdfA2b,
-            validate: false,
             embed_fonts: true,
             compress: true,
             color_profile: None,
@@ -56,11 +53,6 @@ pub struct ConversionOptionsBuilder {
 impl ConversionOptionsBuilder {
     pub fn level(mut self, level: PdfALevel) -> Self {
         self.options.level = level;
-        self
-    }
-
-    pub fn validate(mut self, validate: bool) -> Self {
-        self.options.validate = validate;
         self
     }
 

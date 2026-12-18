@@ -19,6 +19,8 @@ anyhow = "1.0"
 thiserror = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+tempfile = "3"
+lopdf = { version = "0.34", default-features = false, features = ["nom_parser"] }
 log = "0.4"
 env_logger = "0.11"
 criterion = { version = "0.5", features = ["html_reports"] }

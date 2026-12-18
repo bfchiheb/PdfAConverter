@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Configures and runs PDF/A conversion, validation, and PDF information queries.
+ * Configures and runs PDF/A conversion and PDF information queries.
  *
  * <p>Instances are created with {@link #builder()}. A converter holds a native
  * resource and should be closed with a {@code try}-with-resources block.
@@ -20,14 +20,8 @@ import java.util.Objects;
  * {@link #close()} is idempotent and waits for any in-progress operation. Any
  * operation after close throws {@link IllegalStateException}.
  *
- * <h2>Error handling</h2>
- * <ul>
- *   <li>{@link #convert(Path, Path)} and {@link #info(Path)} throw
- *       {@link PdfAException} when the native backend reports an error.</li>
- *   <li>{@link #validate(Path)} returns a {@link ValidationResult}. A file that
- *       is not PDF/A compliant is represented by {@code valid() == false}
- *       rather than an exception.</li>
- * </ul>
+ * <p>{@link #convert(Path, Path)} and {@link #info(Path)} throw
+ * {@link PdfAException} when the native backend reports an error.
  */
 public final class PdfAConverter implements AutoCloseable {
     private static final String NATIVE_ENCODING = StandardCharsets.UTF_8.name();
@@ -77,17 +71,12 @@ public final class PdfAConverter implements AutoCloseable {
     /**
      * Builder for {@link PdfAConverter} instances.
      *
-     * <p>Defaults: PDF/A-2b target level, validation disabled, font embedding
-     * and compression enabled, and no color profile, document metadata, or
-     * custom Ghostscript path. Optional values accept {@code null} to leave
-     * them unset.
-     *
-     * <p>Some options are not yet applied by the current Ghostscript backend;
-     * see the project README for current limitations.
+     * <p>Defaults: PDF/A-2b target level, font embedding and compression
+     * enabled, and no color profile, document metadata, or custom Ghostscript
+     * path. Optional values accept {@code null} to leave them unset.
      */
     public static final class Builder {
         private PdfALevel level = PdfALevel.PDFA_2B;
-        private boolean validate;
         private boolean embedFonts = true;
         private boolean compress = true;
         private String colorProfile;
@@ -103,26 +92,15 @@ public final class PdfAConverter implements AutoCloseable {
         /**
          * Sets the target PDF/A conformance level.
          *
+         * <p>Note: the Ghostscript backend supports PDF/A-1b, PDF/A-2b, and
+         * PDF/A-3b conversion.
+         *
          * @param level target level, default {@link PdfALevel#PDFA_2B}
          * @return this builder
          * @throws NullPointerException if {@code level} is {@code null}
          */
         public Builder level(PdfALevel level) {
             this.level = Objects.requireNonNull(level, "level");
-            return this;
-        }
-
-        /**
-         * Requests validation after conversion.
-         *
-         * <p>Note: the current Ghostscript backend accepts this flag but does
-         * not yet perform post-conversion validation.
-         *
-         * @param validate whether to validate the converted output
-         * @return this builder
-         */
-        public Builder validate(boolean validate) {
-            this.validate = validate;
             return this;
         }
 
@@ -162,8 +140,6 @@ public final class PdfAConverter implements AutoCloseable {
         /**
          * Sets the document title metadata.
          *
-         * <p>Note: not yet applied by the current Ghostscript backend.
-         *
          * @param title document title, or {@code null} to leave unset
          * @return this builder
          */
@@ -174,8 +150,6 @@ public final class PdfAConverter implements AutoCloseable {
 
         /**
          * Sets the document author metadata.
-         *
-         * <p>Note: not yet applied by the current Ghostscript backend.
          *
          * @param author document author, or {@code null} to leave unset
          * @return this builder
@@ -188,8 +162,6 @@ public final class PdfAConverter implements AutoCloseable {
         /**
          * Sets the document subject metadata.
          *
-         * <p>Note: not yet applied by the current Ghostscript backend.
-         *
          * @param subject document subject, or {@code null} to leave unset
          * @return this builder
          */
@@ -200,8 +172,6 @@ public final class PdfAConverter implements AutoCloseable {
 
         /**
          * Sets the document creator metadata.
-         *
-         * <p>Note: not yet applied by the current Ghostscript backend.
          *
          * @param creator application that created the document, or {@code null} to leave unset
          * @return this builder
@@ -235,7 +205,6 @@ public final class PdfAConverter implements AutoCloseable {
         public PdfAConverter build() {
             NativeLibrary.PdfAConversionOptions opts = new NativeLibrary.PdfAConversionOptions();
             opts.level = level.nativeValue;
-            opts.validate = (byte) (validate ? 1 : 0);
             opts.embed_fonts = (byte) (embedFonts ? 1 : 0);
             opts.compress = (byte) (compress ? 1 : 0);
             opts.color_profile = colorProfile;
@@ -309,35 +278,6 @@ public final class PdfAConverter implements AutoCloseable {
     }
 
     /**
-     * Validates a PDF file against the configured PDF/A level.
-     *
-     * @param input path to the PDF to validate
-     * @return validation outcome; non-compliance is reported with
-     *     {@link ValidationResult#valid()} returning {@code false}
-     * @throws NullPointerException if {@code input} is {@code null}
-     * @throws IllegalStateException if this converter is closed
-     */
-    public synchronized ValidationResult validate(Path input) {
-        Objects.requireNonNull(input, "input");
-        Pointer currentHandle = requireOpen();
-
-        NativeLibrary.PdfAValidationResult nativeResult = new NativeLibrary.PdfAValidationResult();
-        try {
-            nativeLib().pdfa_converter_validate(currentHandle, input.toString(), nativeResult);
-            nativeResult.read();
-
-            return new ValidationResult(
-                nativeResult.valid != 0,
-                readString(nativeResult.error_message),
-                readMessages(nativeResult.warnings),
-                readLevel(nativeResult.pdf_a_level)
-            );
-        } finally {
-            nativeLib().pdfa_converter_free_validation_result(nativeResult);
-        }
-    }
-
-    /**
      * Reads metadata and basic information from a PDF file.
      *
      * @param input path to the PDF
@@ -384,8 +324,8 @@ public final class PdfAConverter implements AutoCloseable {
      * Releases the native converter resources.
      *
      * <p>Calling this method more than once is safe. After closing, any call
-     * to {@link #convert(Path, Path)}, {@link #validate(Path)}, or
-     * {@link #info(Path)} throws {@link IllegalStateException}.
+     * to {@link #convert(Path, Path)} or {@link #info(Path)} throws
+     * {@link IllegalStateException}.
      */
     @Override
     public synchronized void close() {

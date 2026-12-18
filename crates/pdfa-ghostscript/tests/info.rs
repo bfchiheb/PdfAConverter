@@ -89,6 +89,79 @@ fn test_info_nonexistent_input() {
 }
 
 #[test]
+fn test_info_extracts_info_dictionary_metadata() {
+    if !common::gs_available() {
+        eprintln!("Skipping: Ghostscript not installed");
+        return;
+    }
+
+    let dir = common::ensure_test_dir();
+    let input = dir.join("info_dict.pdf");
+    common::create_pdf_with_info(&input);
+
+    let converter = GhostscriptConverter::new(ConversionOptions::default());
+    let info = converter.info(&input).expect("info");
+
+    assert_eq!(info.title.as_deref(), Some("Test Document"));
+    assert_eq!(info.author.as_deref(), Some("Alice"));
+    assert_eq!(info.subject.as_deref(), Some("Testing"));
+    assert_eq!(info.creator.as_deref(), Some("JUnit"));
+    assert_eq!(info.producer.as_deref(), Some("PdfAConverter Tests"));
+    assert_eq!(info.creation_date.as_deref(), Some("D:20260101000000Z"));
+    assert_eq!(info.is_encrypted, Some(false));
+    assert_eq!(info.pdf_a_level, None);
+
+    std::fs::remove_file(&input).ok();
+}
+
+#[test]
+fn test_info_extracts_xmp_metadata() {
+    if !common::gs_available() {
+        eprintln!("Skipping: Ghostscript not installed");
+        return;
+    }
+
+    let dir = common::ensure_test_dir();
+    let input = dir.join("info_xmp.pdf");
+    common::create_pdf_with_metadata(&input);
+
+    let converter = GhostscriptConverter::new(ConversionOptions::default());
+    let info = converter.info(&input).expect("info");
+
+    assert_eq!(info.title.as_deref(), Some("Test Document"));
+    assert_eq!(info.author.as_deref(), Some("Alice"));
+
+    std::fs::remove_file(&input).ok();
+}
+
+#[test]
+fn test_info_detects_pdfa_level_after_conversion() {
+    if !common::gs_available() {
+        eprintln!("Skipping: Ghostscript not installed");
+        return;
+    }
+
+    let dir = common::ensure_test_dir();
+    let input = dir.join("info_level_in.pdf");
+    let output = dir.join("info_level_out.pdf");
+    common::create_minimal_pdf(&input);
+
+    let opts = ConversionOptions::builder()
+        .level(pdfa_core::types::PdfALevel::PdfA2b)
+        .compress(false)
+        .build();
+    let converter = GhostscriptConverter::new(opts);
+    let conv = converter.convert(&input, &output).expect("conversion");
+    assert!(conv.success, "Conversion failed: {:?}", conv.errors);
+
+    let info = converter.info(&output).expect("info");
+    assert_eq!(info.pdf_a_level, Some(pdfa_core::types::PdfALevel::PdfA2b));
+
+    std::fs::remove_file(&input).ok();
+    std::fs::remove_file(&output).ok();
+}
+
+#[test]
 fn test_info_file_size_consistency() {
     if !common::gs_available() {
         eprintln!("Skipping: Ghostscript not installed");

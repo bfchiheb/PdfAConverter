@@ -63,7 +63,6 @@ class PdfAConverterIntegrationTest {
 
         try (PdfAConverter converter = PdfAConverter.builder()
             .level(PdfALevel.PDFA_2B)
-            .validate(true)
             .build()) {
 
             ConversionResult result = converter.convert(input, output);
@@ -73,12 +72,6 @@ class PdfAConverterIntegrationTest {
             assertTrue(Files.size(output) > 0, "Output file is empty");
 
             System.out.println("Converted -> " + output + " (" + Files.size(output) + " bytes)");
-
-            // Validate the output
-            ValidationResult validation = converter.validate(output);
-            assertNotNull(validation.warnings());
-            assertTrue(validation.valid() || validation.errorMessage() == null,
-                "Validation error: " + validation.errorMessage());
 
             // Check info
             InfoResult info = converter.info(output);
@@ -95,14 +88,13 @@ class PdfAConverterIntegrationTest {
         );
 
         for (PdfALevel level : new PdfALevel[]{
-            PdfALevel.PDFA_2B, PdfALevel.PDFA_2U, PdfALevel.PDFA_3B, PdfALevel.PDFA_3U
+            PdfALevel.PDFA_2B, PdfALevel.PDFA_3B
         }) {
             String levelName = level.name().toLowerCase();
             Path output = OUTPUT_DIR.resolve("dummy-" + levelName + ".pdf");
 
             try (PdfAConverter converter = PdfAConverter.builder()
                 .level(level)
-                .validate(true)
                 .build()) {
 
                 ConversionResult result = converter.convert(input, output);
@@ -130,7 +122,6 @@ class PdfAConverterIntegrationTest {
             .author("Integration Test")
             .subject("PDF/A Conversion Test")
             .creator("PdfAConverter Integration Tests")
-            .validate(true)
             .build()) {
 
             ConversionResult result = converter.convert(input, output);
@@ -156,7 +147,6 @@ class PdfAConverterIntegrationTest {
 
             try (PdfAConverter converter = PdfAConverter.builder()
                 .level(level)
-                .validate(true)
                 .embedFonts(true)
                 .compress(true)
                 .build()) {
@@ -194,14 +184,13 @@ class PdfAConverterIntegrationTest {
         System.out.println("Dev example PDF input: " + input + " (" + inputSize + " bytes)");
 
         for (PdfALevel level : new PdfALevel[]{
-            PdfALevel.PDFA_2B, PdfALevel.PDFA_2U, PdfALevel.PDFA_3B, PdfALevel.PDFA_3U
+            PdfALevel.PDFA_2B, PdfALevel.PDFA_3B
         }) {
             String levelName = level.name().toLowerCase();
             Path output = OUTPUT_DIR.resolve("dev-example-" + levelName + ".pdf");
 
             try (PdfAConverter converter = PdfAConverter.builder()
                 .level(level)
-                .validate(true)
                 .embedFonts(true)
                 .compress(true)
                 .build()) {
@@ -214,12 +203,6 @@ class PdfAConverterIntegrationTest {
                 System.out.println("  " + level + " -> " + output + " (" + outputSize + " bytes)");
 
                 assertTrue(outputSize > 1000, "Output suspiciously small for " + level);
-
-                // Validate output
-                ValidationResult validation = converter.validate(output);
-                System.out.println("    valid: " + validation.valid());
-                assertTrue(validation.valid() || validation.errorMessage() == null,
-                    "Validation error: " + validation.errorMessage());
 
                 // Check info
                 InfoResult info = converter.info(output);
@@ -242,6 +225,24 @@ class PdfAConverterIntegrationTest {
             PdfAException error = assertThrows(
                 PdfAException.class, () -> converter.convert(input, output));
             assertNotNull(error.getMessage(), "Should have error message");
+        }
+    }
+
+    @Test
+    void convertRejectsUnsupportedConformanceLevel() throws Exception {
+        URL resource = getClass().getResource("/dev-example.pdf");
+        assertNotNull(resource, "dev-example.pdf not found on classpath");
+        Path input = OUTPUT_DIR.resolve("unsupported-level-input.pdf");
+        Files.copy(resource.openStream(), input, StandardCopyOption.REPLACE_EXISTING);
+        Path output = OUTPUT_DIR.resolve("unsupported-level-output.pdf");
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+            .level(PdfALevel.PDFA_2U)
+            .build()) {
+
+            PdfAException error = assertThrows(
+                PdfAException.class, () -> converter.convert(input, output));
+            assertNotNull(error.getMessage());
         }
     }
 

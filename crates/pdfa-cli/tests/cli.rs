@@ -10,12 +10,6 @@ fn test_convert_help() {
 }
 
 #[test]
-fn test_validate_help() {
-    let err = Cli::try_parse_from(["pdfa", "validate", "--help"]);
-    assert!(err.is_err());
-}
-
-#[test]
 fn test_info_help() {
     let err = Cli::try_parse_from(["pdfa", "info", "--help"]);
     assert!(err.is_err());
@@ -68,7 +62,6 @@ fn test_parse_convert_with_options() {
         "/tmp/in.pdf",
         "-o",
         "/tmp/out.pdfa",
-        "--validate",
         "--embed-fonts",
         "false",
         "--compress",
@@ -84,15 +77,8 @@ fn test_parse_convert_with_options() {
 
     match &cli.command {
         pdfa_cli::Commands::Convert {
-            validate,
-            embed_fonts,
-            compress,
-            title,
-            author,
-            color_profile,
-            ..
+            embed_fonts, compress, title, author, color_profile, ..
         } => {
-            assert!(validate);
             assert_eq!(embed_fonts, &Some(false));
             assert_eq!(compress, &Some(true));
             assert_eq!(title.as_deref(), Some("My Doc"));
@@ -100,33 +86,6 @@ fn test_parse_convert_with_options() {
             assert_eq!(color_profile.as_deref(), Some("sRGB.icc"));
         }
         _ => panic!("expected Convert command"),
-    }
-}
-
-#[test]
-fn test_parse_validate_minimal() {
-    let cli = Cli::try_parse_from(["pdfa", "validate", "-i", "/tmp/test.pdf"])
-        .expect("validate should parse");
-
-    match &cli.command {
-        pdfa_cli::Commands::Validate { input, level, .. } => {
-            assert_eq!(input.to_string_lossy(), "/tmp/test.pdf");
-            assert_eq!(*level, pdfa_cli::PdfALevelCli::B2);
-        }
-        _ => panic!("expected Validate command"),
-    }
-}
-
-#[test]
-fn test_parse_validate_with_level() {
-    let cli = Cli::try_parse_from(["pdfa", "validate", "-i", "/tmp/test.pdf", "-l", "1b"])
-        .expect("validate with level should parse");
-
-    match &cli.command {
-        pdfa_cli::Commands::Validate { level, .. } => {
-            assert_eq!(*level, pdfa_cli::PdfALevelCli::B1);
-        }
-        _ => panic!("expected Validate command"),
     }
 }
 
