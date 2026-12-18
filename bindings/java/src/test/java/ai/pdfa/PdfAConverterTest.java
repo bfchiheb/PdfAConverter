@@ -1,0 +1,75 @@
+package ai.pdfa;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PdfAConverterTest {
+
+    @Test
+    void testPdfALevelEnumValues() {
+        assertEquals(0, PdfALevel.PDFA_1B.nativeValue);
+        assertEquals(1, PdfALevel.PDFA_1A.nativeValue);
+        assertEquals(2, PdfALevel.PDFA_2B.nativeValue);
+        assertEquals(3, PdfALevel.PDFA_2A.nativeValue);
+        assertEquals(4, PdfALevel.PDFA_2U.nativeValue);
+        assertEquals(5, PdfALevel.PDFA_3B.nativeValue);
+        assertEquals(6, PdfALevel.PDFA_3A.nativeValue);
+        assertEquals(7, PdfALevel.PDFA_3U.nativeValue);
+    }
+
+    @Test
+    void testPdfALevelFromNative() {
+        assertEquals(PdfALevel.PDFA_1B, PdfALevel.fromNative(0));
+        assertEquals(PdfALevel.PDFA_2B, PdfALevel.fromNative(2));
+        assertEquals(PdfALevel.PDFA_3U, PdfALevel.fromNative(7));
+    }
+
+    @Test
+    void testPdfALevelFromNativeInvalid() {
+        assertThrows(IllegalArgumentException.class, () -> PdfALevel.fromNative(99));
+    }
+
+    @Test
+    void testBuilderDefaults() {
+        PdfAConverter.Builder builder = PdfAConverter.builder();
+        assertNotNull(builder);
+    }
+
+    @Test
+    void testBuilderChaining() {
+        PdfAConverter.Builder builder = PdfAConverter.builder()
+            .level(PdfALevel.PDFA_3B)
+            .validate(true)
+            .embedFonts(false)
+            .compress(false)
+            .title("Test Document")
+            .author("Alice")
+            .subject("Testing")
+            .creator("JUnit");
+
+        assertNotNull(builder);
+    }
+
+    @Test
+    void testVersion() {
+        String version = PdfAConverter.version();
+        assertNotNull(version);
+        assertFalse(version.isEmpty());
+    }
+
+    @Test
+    void testConverterLifecycle(@TempDir Path tempDir) {
+        assertDoesNotThrow(() -> {
+            PdfAConverter converter = PdfAConverter.builder()
+                .level(PdfALevel.PDFA_2B)
+                .validate(true)
+                .build();
+            assertNotNull(converter);
+            converter.close();
+        });
+    }
+}

@@ -1,0 +1,16 @@
+edition = "2021"
+max_width = 100
+hard_tabs = false
+tab_spaces = 4
+line_ending = "lf"
+preserve_blank_lines = Some
+reorder_imports = true
+reorder_modules = true
+use_small_heuristics = "Max"
+group_imports = "StdExternalCrate"
+combine_size = 10
+single_line_if_chain_max_width = 50
+single_line_let_else_max_width = 50
+wrap_comments = true
+format_code_in_doc_comments = true
+doc_comment_code_to_width = true
