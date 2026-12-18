@@ -8,7 +8,7 @@ By participating in this project, you agree to abide by the [Code of Conduct](CO
 
 ## Licensing
 
-This project is dual licensed under the MIT License and the Apache License, Version 2.0. By submitting a pull request or otherwise contributing, you agree that your contribution will be licensed under the same terms, unless you explicitly state otherwise.
+This project is licensed under the MIT License. By submitting a pull request or otherwise contributing, you agree that your contribution will be licensed under the same terms, unless you explicitly state otherwise.
 
 ## Branching and Review Workflow
 

@@ -34,7 +34,7 @@ This is an early-stage project. Before relying on it in production, review these
 
 This project does **not** bundle or redistribute Ghostscript. The converter invokes a separately installed Ghostscript executable as an external process; no Ghostscript code is linked into this project's libraries, CLI, or JAR.
 
-Ghostscript is distributed by Artifex Software under the GNU Affero General Public License v3 (AGPL-3.0) or a commercial license. If you install, redistribute, or offer network access to Ghostscript, you are responsible for complying with Ghostscript's license terms. The MIT OR Apache-2.0 license of this project applies only to this project's own source code and artifacts.
+Ghostscript is distributed by Artifex Software under the GNU Affero General Public License v3 (AGPL-3.0) or a commercial license. If you install, redistribute, or offer network access to Ghostscript, you are responsible for complying with Ghostscript's license terms. The MIT license of this project applies only to this project's own source code and artifacts.
 
 ## Building from Source
 
@@ -146,9 +146,6 @@ To report a security vulnerability, follow [SECURITY.md](SECURITY.md) instead of
 
 ## License
 
-Licensed under either of the following, at your option:
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](LICENSE-MIT))
-
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+Third-party runtime dependencies, including Ghostscript, remain under their own licenses; see [Third-Party Dependencies and Licensing](#third-party-dependencies-and-licensing).

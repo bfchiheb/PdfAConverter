@@ -17,6 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - JNA-based Java wrapper with a builder-style API.
 - Java integration test project.
 - Open-source project documentation: README, contribution guide, code of conduct, security policy, and changelog.
-- Dual MIT OR Apache-2.0 licensing with license texts.
+- MIT License text and package metadata.
 
 [Unreleased]: https://bitbucket.org/TechNes/pdfa/commits/develop
