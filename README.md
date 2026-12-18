@@ -1,29 +1,64 @@
-# README #
+# PDF/A Converter
 
-This README would normally document whatever steps are necessary to get your application up and running.
+A cross-language PDF/A conversion library with a Rust core, Ghostscript backend, and Java package published to Maven Central.
 
-### What is this repository for? ###
+## Repository Layout
 
-* Quick summary
-* Version
-* [Learn Markdown](https://bitbucket.org/tutorials/markdowndemo)
+```
+pdfa/
+├── crates/
+│   ├── pdfa-core/       # Core API (backend-agnostic)
+│   ├── pdfa-ghostscript/ # Ghostscript backend implementation
+│   ├── pdfa-ffi/        # C-compatible FFI layer
+│   └── pdfa-cli/        # Command-line interface
+├── bindings/
+│   └── java/            # JNA-based Java wrapper
+├── examples/
+│   └── java-integration/ # Java integration tests
+└── .github/
+```
 
-### How do I get set up? ###
+## Milestones
 
-* Summary of set up
-* Configuration
-* Dependencies
-* Database configuration
-* How to run tests
-* Deployment instructions
+- [x] Milestone 1: Project Bootstrap (Cargo workspace, crates created)
+- [ ] Milestone 2: Core API (backend-independent API)
+- [ ] Milestone 3: Ghostscript Backend
+- [ ] Milestone 4: CLI
+- [ ] Milestone 5: Testing
+- [ ] Milestone 6: FFI Layer
+- [ ] Milestone 7: Java Binding
+- [ ] Milestone 8: Packaging
+- [ ] Milestone 9: Validation
+- [ ] Milestone 10: CI
+- [ ] Milestone 11: Future Extensions
 
-### Contribution guidelines ###
+## Development
 
-* Writing tests
-* Code review
-* Other guidelines
+### Prerequisites
 
-### Who do I talk to? ###
+- Rust 1.70+ (install via [rustup](https://rustup.rs/))
+- Ghostscript (for conversion)
 
-* Repo owner or admin
-* Other community or team contact
+### Building
+
+```bash
+cargo build --all
+```
+
+### Testing
+
+```bash
+cargo test --all
+```
+
+### Running the CLI
+
+```bash
+cargo run --package pdfa-cli -- convert -i input.pdf -o output.pdfa
+cargo run --package pdfa-cli -- validate -i input.pdf
+cargo run --package pdfa-cli -- info -i input.pdf
+```
+
+## License
+
+MIT OR Apache-2.0

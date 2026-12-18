@@ -1,0 +1,151 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{fancyhdr}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{lipsum}
+
+\geometry{margin=2.5cm}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textit{Complex PDF Test Document}}
+\fancyhead[R]{\thepage}
+\fancyfoot[C]{\small Generated for PDF/A conversion testing}
+
+\title{\textbf{Complex PDF Test Document}}
+\author{PDF/A Converter Integration Tests}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\section{Introduction}
+
+This document is specifically designed to test PDF/A conversion with a variety of
+elements: images, tables, mathematical formulas, multiple fonts, and structured
+content. It serves as a comprehensive test case for the PDF/A converter.
+
+\section{Typography and Fonts}
+
+This paragraph uses the default roman font. 
+
+\textsf{This text uses a sans-serif font family.}
+
+\texttt{This text uses a typewriter (monospace) font.}
+
+\textbf{Bold text} and \textit{italic text} are also present.
+
+\textcolor{red}{Colored text} demonstrates color handling.
+
+\section{Mathematical Formulas}
+
+Here are some mathematical expressions:
+
+\begin{equation}
+    E = mc^2
+\end{equation}
+
+\begin{equation}
+    \int_{0}^{\infty} e^{-x^2} \, dx = \frac{\sqrt{\pi}}{2}
+\end{equation}
+
+Inline math: $\alpha + \beta = \gamma$ and $\sum_{i=1}^{n} i = \frac{n(n+1)}{2}$.
+
+A more complex formula:
+
+\begin{equation}
+    \nabla \times \mathbf{B} = \mu_0 \left( \mathbf{J} + \varepsilon_0 \frac{\partial \mathbf{E}}{\partial t} \right)
+\end{equation}
+
+\section{Data Tables}
+
+\begin{table}[h]
+\centering
+\caption{Example Data Table}
+\begin{tabular}{lcrr}
+\toprule
+\textbf{Name} & \textbf{Category} & \textbf{Quantity} & \textbf{Price} \\
+\midrule
+Alpha & A & 10 & \$100.00 \\
+Beta  & B & 25 & \$250.00 \\
+Gamma & C & 5  & \$75.00  \\
+Delta & A & 50 & \$500.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Multi-column and Multi-row Table}
+\begin{tabular}{|c|c|c|c|}
+\hline
+\multirow{2}{*}{Group} & \multicolumn{3}{c|}{Scores} \\
+\cline{2-4}
+ & Test 1 & Test 2 & Test 3 \\
+\hline
+A & 85 & 92 & 78 \\
+B & 90 & 88 & 95 \\
+C & 75 & 80 & 82 \\
+\hline
+\end{tabular}
+\end{table}
+
+\clearpage
+
+\section{Images}
+
+Figure~\ref{fig:sample} shows a generated test image included in the document.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{test-image.png}
+\caption{Generated test image with gradients and text}
+\label{fig:sample}
+\end{figure}
+
+\section{Lists}
+
+\subsection{Bullet List}
+\begin{itemize}
+    \item First item in the bullet list
+    \item Second item with \textbf{bold} formatting
+    \item Third item with a nested list:
+    \begin{itemize}
+        \item Nested item one
+        \item Nested item two
+    \end{itemize}
+\end{itemize}
+
+\subsection{Numbered List}
+\begin{enumerate}
+    \item Step one: prepare the document
+    \item Step two: convert to PDF/A
+    \item Step three: validate the output
+\end{enumerate}
+
+\section{Longer Text Content}
+
+\lipsum[1-5]
+
+\section{Conclusion}
+
+This document contains a variety of typographic and structural elements
+that exercise different aspects of PDF/A conversion, including:
+
+\begin{itemize}
+    \item Multiple font families and styles
+    \item Embedded raster images
+    \item Complex mathematical typesetting
+    \item Structured tables with merged cells
+    \item Hyperlinks and cross-references
+    \item Multi-page layout with headers and footers
+\end{itemize}
+
+\end{document}
