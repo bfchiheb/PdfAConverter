@@ -104,13 +104,7 @@ fn test_convert_all_basic_levels() {
         return;
     }
 
-    let levels = [
-        PdfALevel::PdfA1b,
-        PdfALevel::PdfA2b,
-        PdfALevel::PdfA2u,
-        PdfALevel::PdfA3b,
-        PdfALevel::PdfA3u,
-    ];
+    let levels = [PdfALevel::PdfA1b, PdfALevel::PdfA2b, PdfALevel::PdfA3b];
 
     let dir = common::ensure_test_dir();
     let input = dir.join("conv_levels.pdf");
@@ -219,4 +213,108 @@ fn test_convert_compress_flag() {
     std::fs::remove_file(&input).ok();
     std::fs::remove_file(&output_compressed).ok();
     std::fs::remove_file(&output_uncompressed).ok();
+}
+
+#[test]
+fn test_converted_outputs_contain_output_intent_and_pdfa_marker() {
+    if !common::gs_available() {
+        eprintln!("Skipping: Ghostscript not installed");
+        return;
+    }
+
+    let dir = common::ensure_test_dir();
+    let input = dir.join("output_intent_input.pdf");
+    common::create_minimal_pdf(&input);
+
+    for level in [PdfALevel::PdfA1b, PdfALevel::PdfA2b, PdfALevel::PdfA3b] {
+        let output = dir.join(format!("output_intent_{level:?}.pdf"));
+        let opts = ConversionOptions::builder().level(level).compress(false).build();
+        let converter = GhostscriptConverter::new(opts);
+        let result = converter.convert(&input, &output).expect("conversion");
+        assert!(result.success, "Conversion failed for {level:?}: {:?}", result.errors);
+
+        let doc = lopdf::Document::load(&output).expect("load output PDF");
+        let catalog = doc.catalog().expect("catalog");
+        let output_intents = catalog.get(b"OutputIntents").expect("OutputIntents entry");
+        let (_, intents) = doc.dereference(output_intents).expect("dereference OutputIntents");
+        let first = intents.as_array().expect("OutputIntents array").first().expect("first intent");
+        let (_, intent) = doc.dereference(first).expect("dereference intent");
+        let intent = intent.as_dict().expect("intent dictionary");
+        assert_eq!(
+            intent.get(b"S").expect("intent S entry").as_name().expect("intent S name"),
+            b"GTS_PDFA1",
+            "Output intent subtype mismatch for {level:?}"
+        );
+
+        let info = converter.info(&output).expect("info");
+        assert_eq!(info.pdf_a_level, Some(level));
+
+        std::fs::remove_file(&output).ok();
+    }
+
+    std::fs::remove_file(&input).ok();
+}
+
+#[test]
+fn test_convert_applies_metadata_options() {
+    if !common::gs_available() {
+        eprintln!("Skipping: Ghostscript not installed");
+        return;
+    }
+
+    let dir = common::ensure_test_dir();
+    let input = dir.join("conv_options_meta_in.pdf");
+    let output = dir.join("conv_options_meta_out.pdf");
+    common::create_minimal_pdf(&input);
+
+    let opts = ConversionOptions::builder()
+        .level(PdfALevel::PdfA2b)
+        .title("Test Document")
+        .author("Alice")
+        .subject("Testing")
+        .creator("JUnit")
+        .compress(false)
+        .build();
+    let converter = GhostscriptConverter::new(opts);
+    let result = converter.convert(&input, &output).expect("conversion");
+    assert!(result.success, "Conversion failed: {:?}", result.errors);
+
+    let info = converter.info(&output).expect("info");
+    assert_eq!(info.title.as_deref(), Some("Test Document"));
+    assert_eq!(info.author.as_deref(), Some("Alice"));
+    assert_eq!(info.subject.as_deref(), Some("Testing"));
+    assert_eq!(info.creator.as_deref(), Some("JUnit"));
+    assert_eq!(info.pdf_a_level, Some(PdfALevel::PdfA2b));
+
+    std::fs::remove_file(&input).ok();
+    std::fs::remove_file(&output).ok();
+}
+
+#[test]
+fn test_convert_rejects_unsupported_a_and_u_levels() {
+    if !common::gs_available() {
+        eprintln!("Skipping: Ghostscript not installed");
+        return;
+    }
+
+    let dir = common::ensure_test_dir();
+    let input = dir.join("conv_unsupported_in.pdf");
+    let output = dir.join("conv_unsupported_out.pdf");
+    common::create_minimal_pdf(&input);
+
+    for level in [
+        PdfALevel::PdfA1a,
+        PdfALevel::PdfA2a,
+        PdfALevel::PdfA2u,
+        PdfALevel::PdfA3a,
+        PdfALevel::PdfA3u,
+    ] {
+        let opts = ConversionOptions::builder().level(level).build();
+        let converter = GhostscriptConverter::new(opts);
+        let result = converter.convert(&input, &output);
+        assert!(result.is_err(), "Expected unsupported-level error for {level:?}");
+    }
+
+    std::fs::remove_file(&input).ok();
+    std::fs::remove_file(&output).ok();
 }

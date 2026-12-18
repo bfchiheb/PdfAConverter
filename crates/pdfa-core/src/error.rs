@@ -8,10 +8,6 @@ pub enum PdfAError {
     #[error("Conversion failed: {0}")]
     ConversionFailed(String),
 
-    /// The validation step reported non-compliance.
-    #[error("Validation failed: {0}")]
-    ValidationFailed(String),
-
     /// The configured conversion backend could not be found (e.g. Ghostscript
     /// not installed or not on `PATH`).
     #[error("Backend not found: {0}")]

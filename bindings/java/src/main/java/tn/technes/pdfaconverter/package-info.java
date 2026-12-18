@@ -1,19 +1,16 @@
 /**
  * Java bindings for the PDF/A converter.
  *
- * <p>Use {@link tn.technes.pdfaconverter.PdfAConverter#builder()} to configure and create a
- * converter instance, then call {@code convert}, {@code validate}, or
- * {@code info}. Converters hold a native resource and should be closed with a
+ * <p>Use {@link tn.technes.pdfaconverter.PdfAConverter#builder()} to configure
+ * and create a converter instance, then call {@code convert} or {@code info}.
+ * Converters hold a native resource and should be closed with a
  * {@code try}-with-resources block.
  *
  * <h2>Error handling</h2>
  * <ul>
- *   <li>{@link tn.technes.pdfaconverter.PdfAException} is thrown when an operation cannot be
- *       completed, including native library loading failures, conversion
- *       failures, and failures reading PDF information.</li>
- *   <li>{@link tn.technes.pdfaconverter.ValidationResult} reports validation outcomes. A file
- *       that is not PDF/A compliant is represented by {@code valid() == false}
- *       rather than an exception.</li>
+ *   <li>{@link tn.technes.pdfaconverter.PdfAException} is thrown when an
+ *       operation cannot be completed, including native library loading
+ *       failures, conversion failures, and failures reading PDF information.</li>
  *   <li>Null arguments throw {@link java.lang.NullPointerException}. Operations
  *       on a closed converter throw {@link java.lang.IllegalStateException}.</li>
  * </ul>

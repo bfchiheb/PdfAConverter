@@ -1,15 +1,6 @@
 /// Platform-specific helpers for the Ghostscript backend.
 use std::path::PathBuf;
 
-/// Return the path to the null device for the current platform.
-pub fn null_device() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "NUL"
-    } else {
-        "/dev/null"
-    }
-}
-
 /// Return possible Ghostscript executable names, ordered by preference.
 pub fn gs_executable_names() -> &'static [&'static str] {
     if cfg!(target_os = "windows") {
@@ -133,17 +124,6 @@ pub fn find_ghostscript() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_null_device_content() {
-        let dev = null_device();
-        assert!(!dev.is_empty());
-        if cfg!(target_os = "windows") {
-            assert_eq!(dev, "NUL");
-        } else {
-            assert_eq!(dev, "/dev/null");
-        }
-    }
 
     #[test]
     fn test_gs_names_non_empty() {

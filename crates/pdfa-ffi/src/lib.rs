@@ -23,7 +23,7 @@ use std::ptr;
 
 use pdfa_core::{
     options::ConversionOptions,
-    types::{ConversionResult, PdfALevel, PdfInfo, ValidationResult},
+    types::{ConversionResult, PdfALevel, PdfInfo},
     Converter,
 };
 use pdfa_ghostscript::GhostscriptConverter;
@@ -36,7 +36,6 @@ use pdfa_ghostscript::GhostscriptConverter;
 #[repr(C)]
 pub struct PdfAConversionOptions {
     pub level: i32,
-    pub validate: bool,
     pub embed_fonts: bool,
     pub compress: bool,
     pub color_profile: *const c_char,
@@ -57,20 +56,6 @@ pub struct PdfAConversionResult {
     pub error_message: *mut c_char,
     pub output_path: *mut c_char,
     /// Warnings reported during conversion, separated by `\n`.
-    pub warnings: *mut c_char,
-}
-
-/// Result of a validation operation.
-///
-/// The caller must call `pdfa_converter_free_validation_result` to release all
-/// allocated string fields.
-#[repr(C)]
-pub struct PdfAValidationResult {
-    pub valid: bool,
-    /// PDF/A level code, or `-1` if none was reported.
-    pub pdf_a_level: i32,
-    pub error_message: *mut c_char,
-    /// Warnings reported during validation, separated by `\n`.
     pub warnings: *mut c_char,
 }
 
@@ -104,7 +89,6 @@ pub struct PdfAConverter {
 type PdfAConverterPtr = *mut PdfAConverter;
 type PdfAConversionOptionsPtr = *const PdfAConversionOptions;
 type PdfAConversionResultPtr = *mut PdfAConversionResult;
-type PdfAValidationResultPtr = *mut PdfAValidationResult;
 type PdfAInfoResultPtr = *mut PdfAInfoResult;
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -220,7 +204,6 @@ pub extern "C" fn pdfa_converter_new(options: PdfAConversionOptionsPtr) -> PdfAC
 
         let rust_opts = ConversionOptions {
             level,
-            validate: opts.validate,
             embed_fonts: opts.embed_fonts,
             compress: opts.compress,
             color_profile,
@@ -311,78 +294,6 @@ pub extern "C" fn pdfa_converter_free_result(result: PdfAConversionResultPtr) {
             free_string((*result).warnings);
             (*result).error_message = ptr::null_mut();
             (*result).output_path = ptr::null_mut();
-            (*result).warnings = ptr::null_mut();
-        }
-    }
-}
-
-/// Validate a PDF against a PDF/A level.
-///
-/// Writes the result into the caller-supplied, zero-initialized `result` struct.
-/// The caller must call `pdfa_converter_free_validation_result` when done.
-/// Passing a null `result` is a no-op. Null paths are reported as invalid.
-#[no_mangle]
-pub extern "C" fn pdfa_converter_validate(
-    converter: PdfAConverterPtr,
-    input_path: *const c_char,
-    result: PdfAValidationResultPtr,
-) {
-    if result.is_null() {
-        return;
-    }
-
-    let val_result = catch_unwind(AssertUnwindSafe(|| {
-        if converter.is_null() {
-            return ValidationResult {
-                valid: false,
-                errors: vec!["Invalid converter pointer".into()],
-                warnings: Vec::new(),
-                pdf_a_level: None,
-            };
-        }
-        let Some(input) = path_from_c(input_path) else {
-            return ValidationResult {
-                valid: false,
-                errors: vec!["Input path is null or invalid".into()],
-                warnings: Vec::new(),
-                pdf_a_level: None,
-            };
-        };
-
-        unsafe { &*converter }.inner.validate(&input).unwrap_or_else(|e| ValidationResult {
-            valid: false,
-            errors: vec![e.to_string()],
-            warnings: Vec::new(),
-            pdf_a_level: None,
-        })
-    }))
-    .unwrap_or_else(|_| ValidationResult {
-        valid: false,
-        errors: vec!["Internal error during validation".into()],
-        warnings: Vec::new(),
-        pdf_a_level: None,
-    });
-
-    unsafe {
-        *result = PdfAValidationResult {
-            valid: val_result.valid,
-            pdf_a_level: val_result.pdf_a_level.map(level_to_c).unwrap_or(-1),
-            error_message: make_string(&val_result.errors.join("; ")),
-            warnings: make_string(&val_result.warnings.join("\n")),
-        };
-    }
-}
-
-/// Free strings allocated by `pdfa_converter_validate`.
-///
-/// Passing a null pointer is safe. String fields are reset to null.
-#[no_mangle]
-pub extern "C" fn pdfa_converter_free_validation_result(result: PdfAValidationResultPtr) {
-    if !result.is_null() {
-        unsafe {
-            free_string((*result).error_message);
-            free_string((*result).warnings);
-            (*result).error_message = ptr::null_mut();
             (*result).warnings = ptr::null_mut();
         }
     }
@@ -480,7 +391,6 @@ mod tests {
     fn default_options() -> PdfAConversionOptions {
         PdfAConversionOptions {
             level: 2, // PDF/A-2b
-            validate: false,
             embed_fonts: true,
             compress: true,
             color_profile: ptr::null(),
@@ -493,10 +403,6 @@ mod tests {
     }
 
     fn zeroed_conversion_result() -> PdfAConversionResult {
-        unsafe { std::mem::zeroed() }
-    }
-
-    fn zeroed_validation_result() -> PdfAValidationResult {
         unsafe { std::mem::zeroed() }
     }
 
@@ -565,21 +471,6 @@ mod tests {
     }
 
     #[test]
-    fn test_validate_with_null_path_returns_invalid() {
-        let opts = default_options();
-        let conv = pdfa_converter_new(&opts as *const _);
-        let mut result = zeroed_validation_result();
-
-        pdfa_converter_validate(conv, ptr::null(), &mut result as *mut _);
-
-        assert!(!result.valid);
-        assert_eq!(result.pdf_a_level, -1);
-        assert!(!result.error_message.is_null());
-        pdfa_converter_free_validation_result(&mut result as *mut _);
-        pdfa_converter_free(conv);
-    }
-
-    #[test]
     fn test_info_with_null_path_returns_error() {
         let opts = default_options();
         let conv = pdfa_converter_new(&opts as *const _);
@@ -600,12 +491,6 @@ mod tests {
         let input = CString::new("/tmp/in.pdf").unwrap();
         let output = CString::new("/tmp/out.pdf").unwrap();
         pdfa_converter_convert(ptr::null_mut(), input.as_ptr(), output.as_ptr(), ptr::null_mut());
-    }
-
-    #[test]
-    fn test_validate_with_null_result_no_crash() {
-        let input = CString::new("/tmp/in.pdf").unwrap();
-        pdfa_converter_validate(ptr::null_mut(), input.as_ptr(), ptr::null_mut());
     }
 
     #[test]
@@ -636,13 +521,6 @@ mod tests {
         pdfa_converter_free_result(&mut result as *mut _);
         // Double free: pointers are null now, should be safe.
         pdfa_converter_free_result(&mut result as *mut _);
-    }
-
-    #[test]
-    fn test_free_validation_result_no_crash() {
-        pdfa_converter_free_validation_result(ptr::null_mut());
-        let mut result = zeroed_validation_result();
-        pdfa_converter_free_validation_result(&mut result as *mut _);
     }
 
     #[test]
@@ -677,7 +555,6 @@ mod tests {
             // Verify that the C-compatible structs have the expected sizes.
             assert_eq!(std::mem::size_of::<PdfAConversionOptions>(), 56);
             assert_eq!(std::mem::size_of::<PdfAConversionResult>(), 32);
-            assert_eq!(std::mem::size_of::<PdfAValidationResult>(), 24);
             assert_eq!(std::mem::size_of::<PdfAInfoResult>(), 72);
         }
         assert_eq!(std::mem::size_of::<i32>(), 4);
@@ -701,7 +578,6 @@ mod tests {
 
         let opts = PdfAConversionOptions {
             level: 2,
-            validate: true,
             embed_fonts: false,
             compress: false,
             color_profile: ptr::null(),

@@ -1,18 +1,18 @@
 //! Ghostscript backend for PDF/A conversion.
-//!
-//! Implements the `Converter` trait by delegating to the system's
-//! Ghostscript executable.
 
 pub mod args;
 pub mod gs_errors;
+pub mod icc;
+pub mod metadata;
 pub mod platform;
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use pdfa_core::{
     error::{PdfAError, Result},
     options::ConversionOptions,
-    types::{ConversionResult, PdfInfo, ValidationResult},
+    types::{ConversionResult, PdfALevel, PdfInfo},
     Converter,
 };
 
@@ -25,14 +25,14 @@ pub struct GhostscriptConverter {
 impl GhostscriptConverter {
     /// Create a new converter with the given options.
     ///
-    /// Ghostscript will be auto-detected on the system `PATH` the first time
-    /// it is needed.
-    pub fn ghostscript_path(&self) -> Option<&PathBuf> {
-        self.ghostscript_path.as_ref()
-    }
-
+    /// Ghostscript is auto-detected when first needed.
     pub fn new(options: ConversionOptions) -> Self {
         Self { options, ghostscript_path: None }
+    }
+
+    /// Return the explicitly configured Ghostscript path, if any.
+    pub fn ghostscript_path(&self) -> Option<&PathBuf> {
+        self.ghostscript_path.as_ref()
     }
 
     /// Provide an explicit path to the Ghostscript executable.
@@ -47,9 +47,13 @@ impl GhostscriptConverter {
     fn resolve_gs(&self) -> Result<PathBuf> {
         // 1. Explicitly configured path
         if let Some(ref path) = self.ghostscript_path {
-            if path.exists() {
+            if path.is_file() {
                 return Ok(path.clone());
             }
+            return Err(PdfAError::BackendNotFound(format!(
+                "Configured Ghostscript executable not found: {}",
+                path.display()
+            )));
         }
 
         // 2. Scan PATH / well-known locations
@@ -112,21 +116,22 @@ impl GhostscriptConverter {
 
         Ok(bytes)
     }
-
-    /// Check for a PDF/A identification entry in the file's XMP metadata.
-    ///
-    /// This is a lightweight pre-check used until full conformance validation
-    /// (for example with veraPDF) is integrated.
-    fn has_pdfa_identifier(bytes: &[u8]) -> bool {
-        let marker = b"pdfaid:part";
-        bytes.windows(marker.len()).any(|w| w == marker)
-    }
 }
 
 impl Converter for GhostscriptConverter {
     fn convert(&self, input: &Path, output: &Path) -> Result<ConversionResult> {
         if !input.exists() {
             return Err(PdfAError::InputNotFound(input.display().to_string()));
+        }
+
+        match self.options.level {
+            PdfALevel::PdfA1b | PdfALevel::PdfA2b | PdfALevel::PdfA3b => {}
+            other => {
+                return Err(PdfAError::Configuration(format!(
+                    "The Ghostscript backend only supports PDF/A-1b, PDF/A-2b, and PDF/A-3b \
+                     (requested {other})"
+                )));
+            }
         }
 
         if let Some(parent) = output.parent() {
@@ -137,14 +142,23 @@ impl Converter for GhostscriptConverter {
 
         Self::read_valid_pdf(input)?;
 
-        let gs_args = args::build_convert_args(
-            input,
-            output,
-            self.options.level,
-            self.options.embed_fonts,
-            self.options.compress,
-            self.options.color_profile.as_deref(),
-        );
+        let gs_path = self.resolve_gs()?;
+        let icc_profile =
+            icc::resolve_icc_profile(&gs_path, self.options.color_profile.as_deref())?;
+        let components = icc::icc_components(&icc_profile);
+        let prefix = args::build_pdfa_prefix(&icc_profile, components);
+
+        let mut prefix_file = tempfile::Builder::new()
+            .prefix("pdfa-prefix-")
+            .suffix(".ps")
+            .tempfile()
+            .map_err(PdfAError::Io)?;
+        prefix_file.write_all(prefix.as_bytes())?;
+        prefix_file.flush()?;
+        let prefix_path = prefix_file.into_temp_path();
+
+        let gs_args =
+            args::build_convert_args(input, output, &self.options, &icc_profile, &prefix_path);
 
         let (success, _stdout, stderr) = self.run_gs(&gs_args)?;
 
@@ -166,36 +180,8 @@ impl Converter for GhostscriptConverter {
 
         let mut result = ConversionResult::success(output.to_path_buf());
         result.warnings = gs_warnings;
+
         Ok(result)
-    }
-
-    fn validate(&self, input: &Path) -> Result<ValidationResult> {
-        if !input.exists() {
-            return Err(PdfAError::InputNotFound(input.display().to_string()));
-        }
-
-        let bytes = Self::read_valid_pdf(input)?;
-        if !Self::has_pdfa_identifier(&bytes) {
-            return Ok(ValidationResult {
-                valid: false,
-                pdf_a_level: Some(self.options.level),
-                errors: vec!["Input does not contain PDF/A identification metadata".into()],
-                warnings: Vec::new(),
-            });
-        }
-
-        let gs_args = args::build_validate_args(input, self.options.level);
-
-        let (success, _stdout, stderr) = self.run_gs(&gs_args)?;
-
-        let (gs_errors, _gs_warnings) = Self::parse_gs_output(&stderr);
-
-        Ok(ValidationResult {
-            valid: success,
-            pdf_a_level: Some(self.options.level),
-            errors: gs_errors,
-            warnings: Vec::new(),
-        })
     }
 
     fn info(&self, input: &Path) -> Result<PdfInfo> {
@@ -203,30 +189,7 @@ impl Converter for GhostscriptConverter {
             return Err(PdfAError::InputNotFound(input.display().to_string()));
         }
 
-        let metadata = std::fs::metadata(input)?;
-        let _file_size = metadata.len();
-
-        // Try to extract page count via Ghostscript NODISPLAY mode.
-        let info_args = args::build_info_args(input);
-        let page_count = match self.run_gs(&info_args) {
-            Ok((true, stdout, _stderr)) => stdout.lines().find_map(|line| {
-                let trimmed = line.trim();
-                trimmed.parse::<usize>().ok()
-            }),
-            _ => None,
-        };
-
-        Ok(PdfInfo {
-            title: None,
-            author: None,
-            subject: None,
-            creator: None,
-            producer: None,
-            creation_date: None,
-            pages: page_count,
-            is_encrypted: None,
-            pdf_a_level: Some(self.options.level),
-        })
+        metadata::read_info(input)
     }
 }
 
@@ -246,14 +209,14 @@ mod tests {
     fn test_converter_creation() {
         let opts = ConversionOptions::default();
         let c = GhostscriptConverter::new(opts);
-        assert!(c.ghostscript_path.is_none());
+        assert!(c.ghostscript_path().is_none());
     }
 
     #[test]
     fn test_converter_with_explicit_path() {
         let opts = ConversionOptions::default();
         let c = GhostscriptConverter::new(opts).with_ghostscript_path("/usr/bin/gs");
-        assert_eq!(c.ghostscript_path, Some(PathBuf::from("/usr/bin/gs")));
+        assert_eq!(c.ghostscript_path(), Some(&PathBuf::from("/usr/bin/gs")));
     }
 
     #[test]
@@ -261,8 +224,6 @@ mod tests {
         let opts = ConversionOptions::default();
         let c = GhostscriptConverter::new(opts).with_ghostscript_path("/usr/bin/gs");
         let resolved = c.resolve_gs();
-        // /usr/bin/gs may or may not exist in the test environment, but
-        // the method should return the path if it points to an existing file.
         if Path::new("/usr/bin/gs").exists() {
             assert!(resolved.is_ok());
             assert_eq!(resolved.unwrap(), PathBuf::from("/usr/bin/gs"));
@@ -274,12 +235,7 @@ mod tests {
         let opts = ConversionOptions::default();
         let c = GhostscriptConverter::new(opts).with_ghostscript_path("/nonexistent/gs");
         let result = c.resolve_gs();
-        // Falls back to auto-detection; may be Ok if GS is on PATH.
-        if platform::find_ghostscript().is_some() {
-            assert!(result.is_ok());
-        } else {
-            assert!(result.is_err());
-        }
+        assert!(matches!(result, Err(PdfAError::BackendNotFound(_))));
     }
 
     #[test]
@@ -299,7 +255,6 @@ mod tests {
         let temp_dir = std::env::temp_dir();
         let input = temp_dir.join("test_input_gs.pdf");
 
-        // Create a dummy input file
         std::fs::write(&input, b"%PDF-1.4 dummy").ok();
 
         let result = c.convert(&input, Path::new("/nonexistent_dir_12345/output.pdfa"));
@@ -308,15 +263,6 @@ mod tests {
 
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), PdfAError::OutputNotWritable(_)));
-    }
-
-    #[test]
-    fn test_validate_rejects_missing_input() {
-        let opts = ConversionOptions::default();
-        let c = GhostscriptConverter::new(opts);
-        let result = c.validate(Path::new("/nonexistent/input.pdf"));
-        assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), PdfAError::InputNotFound(_)));
     }
 
     #[test]
@@ -329,20 +275,18 @@ mod tests {
     }
 
     #[test]
-    fn test_info_returns_basic_file_data() {
+    fn test_info_rejects_malformed_pdf() {
         let opts = ConversionOptions::default();
         let c = GhostscriptConverter::new(opts);
 
         let temp_dir = std::env::temp_dir();
-        let input = temp_dir.join("test_info_gs.pdf");
-
-        std::fs::write(&input, b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n").ok();
+        let input = temp_dir.join("test_info_gs_malformed.pdf");
+        std::fs::write(&input, b"not a pdf").ok();
 
         let result = c.info(&input);
         std::fs::remove_file(&input).ok();
 
-        assert!(result.is_ok());
-        let info = result.unwrap();
-        assert_eq!(info.pdf_a_level, Some(pdfa_core::types::PdfALevel::PdfA2b));
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), PdfAError::InvalidPdf(_)));
     }
 }

@@ -23,7 +23,6 @@ interface NativeLibrary extends Library {
 
     class PdfAConversionOptions extends Structure {
         public int level;
-        public byte validate;
         public byte embed_fonts;
         public byte compress;
         public String color_profile;
@@ -36,7 +35,7 @@ interface NativeLibrary extends Library {
         @Override
         protected List<String> getFieldOrder() {
             return Arrays.asList(
-                "level", "validate", "embed_fonts", "compress",
+                "level", "embed_fonts", "compress",
                 "color_profile", "title", "author", "subject", "creator",
                 "ghostscript_path"
             );
@@ -54,18 +53,6 @@ interface NativeLibrary extends Library {
         @Override
         protected List<String> getFieldOrder() {
             return Arrays.asList("success", "error_message", "output_path", "warnings");
-        }
-    }
-
-    class PdfAValidationResult extends Structure {
-        public byte valid;
-        public int pdf_a_level;
-        public Pointer error_message;
-        public Pointer warnings;
-
-        @Override
-        protected List<String> getFieldOrder() {
-            return Arrays.asList("valid", "pdf_a_level", "error_message", "warnings");
         }
     }
 
@@ -108,14 +95,6 @@ interface NativeLibrary extends Library {
     );
 
     void pdfa_converter_free_result(PdfAConversionResult result);
-
-    void pdfa_converter_validate(
-        Pointer converter,
-        String input_path,
-        PdfAValidationResult result
-    );
-
-    void pdfa_converter_free_validation_result(PdfAValidationResult result);
 
     void pdfa_converter_info(
         Pointer converter,
