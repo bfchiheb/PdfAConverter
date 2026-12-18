@@ -1,4 +1,4 @@
-package ai.pdfa;
+package tn.technes.pdfaconverter;
 
 /**
  * PDF/A conformance levels supported by the converter.

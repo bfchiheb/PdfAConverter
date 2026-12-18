@@ -82,10 +82,10 @@ mvn test
 ### Java
 
 ```java
-import ai.pdfa.ConversionResult;
-import ai.pdfa.PdfAConverter;
-import ai.pdfa.PdfAException;
-import ai.pdfa.PdfALevel;
+import tn.technes.pdfaconverter.ConversionResult;
+import tn.technes.pdfaconverter.PdfAConverter;
+import tn.technes.pdfaconverter.PdfAException;
+import tn.technes.pdfaconverter.PdfALevel;
 
 import java.nio.file.Path;
 
