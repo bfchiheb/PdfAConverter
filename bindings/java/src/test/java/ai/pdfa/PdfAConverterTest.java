@@ -110,4 +110,42 @@ class PdfAConverterTest {
             assertThrows(NullPointerException.class, () -> converter.info(null));
         }
     }
+
+    @Test
+    void testConvertFailureThrowsPdfAException(@TempDir Path tempDir) {
+        try (PdfAConverter converter = PdfAConverter.builder().build()) {
+            Path missing = tempDir.resolve("missing.pdf");
+            Path output = tempDir.resolve("output.pdf");
+
+            PdfAException error = assertThrows(
+                PdfAException.class, () -> converter.convert(missing, output));
+            assertNotNull(error.getMessage());
+            assertFalse(error.getMessage().isEmpty());
+
+            // A failed conversion must leave the converter usable.
+            assertThrows(PdfAException.class, () -> converter.convert(missing, output));
+        }
+    }
+
+    @Test
+    void testInfoFailureThrowsPdfAException(@TempDir Path tempDir) {
+        try (PdfAConverter converter = PdfAConverter.builder().build()) {
+            Path missing = tempDir.resolve("missing.pdf");
+
+            PdfAException error = assertThrows(PdfAException.class, () -> converter.info(missing));
+            assertNotNull(error.getMessage());
+            assertFalse(error.getMessage().isEmpty());
+        }
+    }
+
+    @Test
+    void testValidateMissingInputReportsInvalid(@TempDir Path tempDir) {
+        try (PdfAConverter converter = PdfAConverter.builder().build()) {
+            Path missing = tempDir.resolve("missing.pdf");
+
+            ValidationResult result = converter.validate(missing);
+            assertFalse(result.valid());
+            assertNotNull(result.errorMessage());
+        }
+    }
 }
