@@ -2,7 +2,6 @@
 
 use clap::Parser;
 use pdfa_cli::Cli;
-use pdfa_core::types::PdfALevel;
 
 #[test]
 fn test_convert_help() {
@@ -24,11 +23,9 @@ fn test_info_help() {
 
 #[test]
 fn test_parse_convert_minimal() {
-    let cli = Cli::try_parse_from([
-        "pdfa", "convert",
-        "-i", "/tmp/input.pdf",
-        "-o", "/tmp/output.pdfa",
-    ]).expect("minimal convert should parse");
+    let cli =
+        Cli::try_parse_from(["pdfa", "convert", "-i", "/tmp/input.pdf", "-o", "/tmp/output.pdfa"])
+            .expect("minimal convert should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Convert { input, output, level, .. } => {
@@ -43,11 +40,16 @@ fn test_parse_convert_minimal() {
 #[test]
 fn test_parse_convert_with_level() {
     let cli = Cli::try_parse_from([
-        "pdfa", "convert",
-        "-i", "/tmp/in.pdf",
-        "-o", "/tmp/out.pdfa",
-        "-l", "3b",
-    ]).expect("convert with level should parse");
+        "pdfa",
+        "convert",
+        "-i",
+        "/tmp/in.pdf",
+        "-o",
+        "/tmp/out.pdfa",
+        "-l",
+        "3b",
+    ])
+    .expect("convert with level should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Convert { level, .. } => {
@@ -60,16 +62,25 @@ fn test_parse_convert_with_level() {
 #[test]
 fn test_parse_convert_with_options() {
     let cli = Cli::try_parse_from([
-        "pdfa", "convert",
-        "-i", "/tmp/in.pdf",
-        "-o", "/tmp/out.pdfa",
+        "pdfa",
+        "convert",
+        "-i",
+        "/tmp/in.pdf",
+        "-o",
+        "/tmp/out.pdfa",
         "--validate",
-        "--embed-fonts", "false",
-        "--compress", "true",
-        "--title", "My Doc",
-        "--author", "Alice",
-        "--color-profile", "sRGB.icc",
-    ]).expect("convert with options should parse");
+        "--embed-fonts",
+        "false",
+        "--compress",
+        "true",
+        "--title",
+        "My Doc",
+        "--author",
+        "Alice",
+        "--color-profile",
+        "sRGB.icc",
+    ])
+    .expect("convert with options should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Convert {
@@ -94,10 +105,8 @@ fn test_parse_convert_with_options() {
 
 #[test]
 fn test_parse_validate_minimal() {
-    let cli = Cli::try_parse_from([
-        "pdfa", "validate",
-        "-i", "/tmp/test.pdf",
-    ]).expect("validate should parse");
+    let cli = Cli::try_parse_from(["pdfa", "validate", "-i", "/tmp/test.pdf"])
+        .expect("validate should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Validate { input, level, .. } => {
@@ -110,11 +119,8 @@ fn test_parse_validate_minimal() {
 
 #[test]
 fn test_parse_validate_with_level() {
-    let cli = Cli::try_parse_from([
-        "pdfa", "validate",
-        "-i", "/tmp/test.pdf",
-        "-l", "1b",
-    ]).expect("validate with level should parse");
+    let cli = Cli::try_parse_from(["pdfa", "validate", "-i", "/tmp/test.pdf", "-l", "1b"])
+        .expect("validate with level should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Validate { level, .. } => {
@@ -126,10 +132,8 @@ fn test_parse_validate_with_level() {
 
 #[test]
 fn test_parse_info_minimal() {
-    let cli = Cli::try_parse_from([
-        "pdfa", "info",
-        "-i", "/tmp/doc.pdf",
-    ]).expect("info should parse");
+    let cli =
+        Cli::try_parse_from(["pdfa", "info", "-i", "/tmp/doc.pdf"]).expect("info should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Info { input, .. } => {
@@ -148,10 +152,14 @@ fn test_parse_missing_required_args() {
 #[test]
 fn test_parse_invalid_level() {
     let result = Cli::try_parse_from([
-        "pdfa", "convert",
-        "-i", "/tmp/in.pdf",
-        "-o", "/tmp/out.pdfa",
-        "-l", "invalid",
+        "pdfa",
+        "convert",
+        "-i",
+        "/tmp/in.pdf",
+        "-o",
+        "/tmp/out.pdfa",
+        "-l",
+        "invalid",
     ]);
     assert!(result.is_err(), "invalid level should fail");
 }
@@ -160,10 +168,14 @@ fn test_parse_invalid_level() {
 fn test_parse_all_valid_levels() {
     for level in &["1b", "1a", "2b", "2a", "2u", "3b", "3a", "3u"] {
         let cli = Cli::try_parse_from([
-            "pdfa", "convert",
-            "-i", "/tmp/in.pdf",
-            "-o", "/tmp/out.pdfa",
-            "-l", level,
+            "pdfa",
+            "convert",
+            "-i",
+            "/tmp/in.pdf",
+            "-o",
+            "/tmp/out.pdfa",
+            "-l",
+            level,
         ]);
         assert!(cli.is_ok(), "Level {} should be valid", level);
     }
@@ -172,11 +184,16 @@ fn test_parse_all_valid_levels() {
 #[test]
 fn test_parse_ghostscript_path() {
     let cli = Cli::try_parse_from([
-        "pdfa", "convert",
-        "-i", "/tmp/in.pdf",
-        "-o", "/tmp/out.pdfa",
-        "--ghostscript-path", "/opt/gs/bin/gs",
-    ]).expect("ghostscript-path should parse");
+        "pdfa",
+        "convert",
+        "-i",
+        "/tmp/in.pdf",
+        "-o",
+        "/tmp/out.pdfa",
+        "--ghostscript-path",
+        "/opt/gs/bin/gs",
+    ])
+    .expect("ghostscript-path should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Convert { ghostscript_path, .. } => {
@@ -192,10 +209,14 @@ fn test_parse_ghostscript_path() {
 #[test]
 fn test_parse_info_with_ghostscript_path() {
     let cli = Cli::try_parse_from([
-        "pdfa", "info",
-        "-i", "/tmp/doc.pdf",
-        "--ghostscript-path", "/usr/bin/gs",
-    ]).expect("info with ghostscript-path should parse");
+        "pdfa",
+        "info",
+        "-i",
+        "/tmp/doc.pdf",
+        "--ghostscript-path",
+        "/usr/bin/gs",
+    ])
+    .expect("info with ghostscript-path should parse");
 
     match &cli.command {
         pdfa_cli::Commands::Info { input, ghostscript_path } => {

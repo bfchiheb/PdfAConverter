@@ -1,10 +1,13 @@
 /// Platform-specific helpers for the Ghostscript backend.
-
 use std::path::PathBuf;
 
 /// Return the path to the null device for the current platform.
 pub fn null_device() -> &'static str {
-    if cfg!(target_os = "windows") { "NUL" } else { "/dev/null" }
+    if cfg!(target_os = "windows") {
+        "NUL"
+    } else {
+        "/dev/null"
+    }
 }
 
 /// Return possible Ghostscript executable names, ordered by preference.
@@ -24,10 +27,7 @@ fn try_which() -> Option<PathBuf> {
     let which_cmd = if cfg!(target_os = "windows") { "where" } else { "which" };
 
     for name in names {
-        let output = std::process::Command::new(which_cmd)
-            .arg(name)
-            .output()
-            .ok()?;
+        let output = std::process::Command::new(which_cmd).arg(name).output().ok()?;
 
         if output.status.success() {
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -51,10 +51,7 @@ fn try_command_v() -> Option<PathBuf> {
         return None;
     }
 
-    let output = std::process::Command::new("sh")
-        .args(["-c", "command -v gs"])
-        .output()
-        .ok()?;
+    let output = std::process::Command::new("sh").args(["-c", "command -v gs"]).output().ok()?;
 
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -72,10 +69,7 @@ fn try_command_v() -> Option<PathBuf> {
 /// Try spawning `gs --version` directly via the shell to test if it is on
 /// `PATH`.
 fn try_direct_spawn() -> Option<PathBuf> {
-    let output = std::process::Command::new("gs")
-        .arg("--version")
-        .output()
-        .ok()?;
+    let output = std::process::Command::new("gs").arg("--version").output().ok()?;
 
     if output.status.success() {
         // We know "gs" resolves; return just "gs" and let the caller
@@ -94,16 +88,23 @@ pub fn common_gs_paths() -> Vec<PathBuf> {
         let pf = env_var("ProgramFiles", r"C:\Program Files");
         let pf86 = env_var("ProgramFiles(x86)", r"C:\Program Files (x86)");
 
-        for ver in &["10.06.0", "10.05.0", "10.04.0", "10.03.0", "10.02.0",
-                     "10.01.2", "10.01.1", "10.01.0", "10.00.0", "9.56.1",
-                     "9.55.0", "9.54.0", "9.53.3", "9.52", "9.50", "9.27"] {
+        for ver in &[
+            "10.06.0", "10.05.0", "10.04.0", "10.03.0", "10.02.0", "10.01.2", "10.01.1", "10.01.0",
+            "10.00.0", "9.56.1", "9.55.0", "9.54.0", "9.53.3", "9.52", "9.50", "9.27",
+        ] {
             paths.push(PathBuf::from(&pf).join("gs").join(ver).join("bin").join("gswin64c.exe"));
             paths.push(PathBuf::from(&pf86).join("gs").join(ver).join("bin").join("gswin32c.exe"));
         }
     } else {
-        for p in &["/usr/bin/gs", "/usr/local/bin/gs", "/opt/homebrew/bin/gs",
-                   "/snap/bin/gs", "/opt/local/bin/gs", "/usr/pkg/bin/gs",
-                   "/usr/local/opt/ghostscript/bin/gs"] {
+        for p in &[
+            "/usr/bin/gs",
+            "/usr/local/bin/gs",
+            "/opt/homebrew/bin/gs",
+            "/snap/bin/gs",
+            "/opt/local/bin/gs",
+            "/usr/pkg/bin/gs",
+            "/usr/local/opt/ghostscript/bin/gs",
+        ] {
             paths.push(PathBuf::from(p));
         }
     }
@@ -126,14 +127,7 @@ pub fn find_ghostscript() -> Option<PathBuf> {
     try_which()
         .or_else(try_command_v)
         .or_else(try_direct_spawn)
-        .or_else(|| {
-            for path in common_gs_paths() {
-                if path.exists() {
-                    return Some(path);
-                }
-            }
-            None
-        })
+        .or_else(|| common_gs_paths().into_iter().find(|path| path.exists()))
 }
 
 #[cfg(test)]
@@ -179,8 +173,7 @@ mod tests {
         let result = find_ghostscript();
         // Either result is Some (exists) or None (not found); both valid.
         if let Some(ref path) = result {
-            assert!(path.exists() || path.as_os_str() == "gs",
-                    "found path {path:?} should exist");
+            assert!(path.exists() || path.as_os_str() == "gs", "found path {path:?} should exist");
         }
     }
 }

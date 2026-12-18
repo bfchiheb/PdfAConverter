@@ -117,17 +117,12 @@ fn test_convert_all_basic_levels() {
     common::create_minimal_pdf(&input);
 
     for level in &levels {
-        let output = dir.join(format!("conv_{}.pdfa", level));
+        let output = dir.join(format!("conv_{level:?}.pdfa"));
         let opts = ConversionOptions::builder().level(*level).compress(false).build();
         let converter = GhostscriptConverter::new(opts);
         let result = converter.convert(&input, &output);
 
-        assert!(
-            result.is_ok(),
-            "Conversion to {:?} failed: {:?}",
-            level,
-            result.err()
-        );
+        assert!(result.is_ok(), "Conversion to {:?} failed: {:?}", level, result.err());
         assert!(output.exists(), "Output missing for {:?}", level);
         std::fs::remove_file(&output).ok();
     }
@@ -154,9 +149,8 @@ fn test_convert_rejects_truncated_input() {
     let result = converter.convert(&input, &output);
 
     // Should fail or return unsuccessful
-    match result {
-        Ok(conv) => assert!(!conv.success, "Truncated PDF should not convert successfully"),
-        Err(_) => {} // Error is also acceptable
+    if let Ok(conv) = result {
+        assert!(!conv.success, "Truncated PDF should not convert successfully");
     }
 
     std::fs::remove_file(&input).ok();
@@ -177,10 +171,7 @@ fn test_convert_with_color_profile() {
     common::create_minimal_pdf(&input);
 
     let profile = "/usr/share/ghostscript/iccprofiles/srgb.icc";
-    let opts = ConversionOptions::builder()
-        .level(PdfALevel::PdfA2b)
-        .color_profile(profile)
-        .build();
+    let opts = ConversionOptions::builder().level(PdfALevel::PdfA2b).color_profile(profile).build();
 
     let converter = GhostscriptConverter::new(opts);
     let result = converter.convert(&input, &output);
@@ -212,18 +203,12 @@ fn test_convert_compress_flag() {
     common::create_multi_page_pdf(&input, 3);
 
     // Convert with compression
-    let opts_comp = ConversionOptions::builder()
-        .level(PdfALevel::PdfA2b)
-        .compress(true)
-        .build();
+    let opts_comp = ConversionOptions::builder().level(PdfALevel::PdfA2b).compress(true).build();
     let result = GhostscriptConverter::new(opts_comp).convert(&input, &output_compressed);
     assert!(result.is_ok(), "Compressed conversion: {:?}", result.err());
 
     // Convert without compression
-    let opts_uncomp = ConversionOptions::builder()
-        .level(PdfALevel::PdfA2b)
-        .compress(false)
-        .build();
+    let opts_uncomp = ConversionOptions::builder().level(PdfALevel::PdfA2b).compress(false).build();
     let result = GhostscriptConverter::new(opts_uncomp).convert(&input, &output_uncompressed);
     assert!(result.is_ok(), "Uncompressed conversion: {:?}", result.err());
 

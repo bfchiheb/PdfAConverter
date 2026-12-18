@@ -7,6 +7,9 @@
 //! - Allocated strings are freed via the corresponding `free_*` function.
 //! - Null pointers are accepted as "no value" for input and handled safely.
 
+// C ABI functions receive raw pointers from foreign callers by contract.
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
+
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::ptr;
@@ -85,7 +88,8 @@ pub struct PdfAInfoResult {
 
 // ── Opaque handle ────────────────────────────────────────────────────
 
-struct PdfAConverter {
+/// Opaque handle to a configured PDF/A converter.
+pub struct PdfAConverter {
     inner: Box<dyn Converter>,
 }
 
@@ -110,6 +114,7 @@ fn pdfa_level_c_to_rust(level: PdfALevelC) -> PdfALevel {
     }
 }
 
+#[cfg(test)]
 fn pdfa_level_rust_to_c(level: PdfALevel) -> PdfALevelC {
     match level {
         PdfALevel::PdfA1b => PdfALevelC::PdfA1b,
@@ -135,14 +140,14 @@ fn make_string(s: &str) -> *mut c_char {
     if s.is_empty() {
         return ptr::null_mut();
     }
-    CString::new(s)
-        .unwrap_or_else(|_| CString::new("<invalid>").unwrap())
-        .into_raw()
+    CString::new(s).unwrap_or_else(|_| CString::new("<invalid>").unwrap()).into_raw()
 }
 
 fn free_string(s: *mut c_char) {
     if !s.is_null() {
-        unsafe { drop(CString::from_raw(s)); }
+        unsafe {
+            drop(CString::from_raw(s));
+        }
     }
 }
 
@@ -193,16 +198,16 @@ pub extern "C" fn pdfa_converter_new(options: PdfAConversionOptionsPtr) -> PdfAC
     };
 
     let converter = GhostscriptConverter::new(rust_opts);
-    Box::into_raw(Box::new(PdfAConverter {
-        inner: Box::new(converter),
-    }))
+    Box::into_raw(Box::new(PdfAConverter { inner: Box::new(converter) }))
 }
 
 /// Destroy a converter instance created by `pdfa_converter_new`.
 #[no_mangle]
 pub extern "C" fn pdfa_converter_free(converter: PdfAConverterPtr) {
     if !converter.is_null() {
-        unsafe { drop(Box::from_raw(converter)); }
+        unsafe {
+            drop(Box::from_raw(converter));
+        }
     }
 }
 
@@ -221,33 +226,25 @@ pub extern "C" fn pdfa_converter_convert(
         return;
     }
 
-    let input = unsafe { CStr::from_ptr(input_path) }
-        .to_str()
-        .unwrap_or("");
-    let output = unsafe { CStr::from_ptr(output_path) }
-        .to_str()
-        .unwrap_or("");
+    let input = unsafe { CStr::from_ptr(input_path) }.to_str().unwrap_or("");
+    let output = unsafe { CStr::from_ptr(output_path) }.to_str().unwrap_or("");
 
     let conv_result = if converter.is_null() {
         Ok(ConversionResult::failure(vec!["Invalid converter pointer".into()]))
     } else {
         unsafe { &mut *converter }
             .inner
-            .convert(
-                std::path::Path::new(input),
-                std::path::Path::new(output),
-            )
+            .convert(std::path::Path::new(input), std::path::Path::new(output))
     };
 
-    let conv_result = conv_result.unwrap_or_else(|e| ConversionResult::failure(vec![e.to_string()]));
+    let conv_result =
+        conv_result.unwrap_or_else(|e| ConversionResult::failure(vec![e.to_string()]));
 
     unsafe {
         (*result).success = conv_result.success;
         (*result).error_message = make_string(&conv_result.errors.join("; "));
         (*result).output_path = make_string(
-            &conv_result.output_path
-                .map(|p| p.display().to_string())
-                .unwrap_or_default(),
+            &conv_result.output_path.map(|p| p.display().to_string()).unwrap_or_default(),
         );
     }
 }
@@ -276,9 +273,7 @@ pub extern "C" fn pdfa_converter_validate(
         return;
     }
 
-    let input = unsafe { CStr::from_ptr(input_path) }
-        .to_str()
-        .unwrap_or("");
+    let input = unsafe { CStr::from_ptr(input_path) }.to_str().unwrap_or("");
 
     let val_result = if converter.is_null() {
         Ok(ValidationResult {
@@ -288,9 +283,7 @@ pub extern "C" fn pdfa_converter_validate(
             pdf_a_level: None,
         })
     } else {
-        unsafe { &mut *converter }
-            .inner
-            .validate(std::path::Path::new(input))
+        unsafe { &mut *converter }.inner.validate(std::path::Path::new(input))
     };
 
     let val_result = val_result.unwrap_or_else(|e| ValidationResult {
@@ -331,42 +324,33 @@ pub extern "C" fn pdfa_converter_info(
         return;
     }
 
-    let input = unsafe { CStr::from_ptr(input_path) }
-        .to_str()
-        .unwrap_or("");
+    let input = unsafe { CStr::from_ptr(input_path) }.to_str().unwrap_or("");
 
     let path = std::path::Path::new(input);
 
     let info_result = if converter.is_null() {
         Err("Invalid converter pointer".to_string())
     } else {
-        unsafe { &mut *converter }
-            .inner
-            .info(path)
-            .map_err(|e| e.to_string())
+        unsafe { &mut *converter }.inner.info(path).map_err(|e| e.to_string())
     };
 
     match info_result {
-        Ok(info) => {
-            unsafe {
-                (*result).pages = info.pages.map(|p| p as i32).unwrap_or(-1);
-                (*result).has_title = info.title.is_some();
-                (*result).title = make_string(info.title.as_deref().unwrap_or_default());
-                (*result).has_author = info.author.is_some();
-                (*result).author = make_string(info.author.as_deref().unwrap_or_default());
-                (*result).error_message = ptr::null_mut();
-            }
-        }
-        Err(e) => {
-            unsafe {
-                (*result).pages = -1;
-                (*result).has_title = false;
-                (*result).title = ptr::null_mut();
-                (*result).has_author = false;
-                (*result).author = ptr::null_mut();
-                (*result).error_message = make_string(&e);
-            }
-        }
+        Ok(info) => unsafe {
+            (*result).pages = info.pages.map(|p| p as i32).unwrap_or(-1);
+            (*result).has_title = info.title.is_some();
+            (*result).title = make_string(info.title.as_deref().unwrap_or_default());
+            (*result).has_author = info.author.is_some();
+            (*result).author = make_string(info.author.as_deref().unwrap_or_default());
+            (*result).error_message = ptr::null_mut();
+        },
+        Err(e) => unsafe {
+            (*result).pages = -1;
+            (*result).has_title = false;
+            (*result).title = ptr::null_mut();
+            (*result).has_author = false;
+            (*result).author = ptr::null_mut();
+            (*result).error_message = make_string(&e);
+        },
     }
 }
 
@@ -430,25 +414,23 @@ mod tests {
 
     #[test]
     fn test_convert_with_null_converter_returns_error() {
-        unsafe {
-            let input = CString::new("/tmp/in.pdf").unwrap();
-            let output = CString::new("/tmp/out.pdf").unwrap();
-            let mut result = PdfAConversionResult {
-                success: false,
-                error_message: ptr::null_mut(),
-                output_path: ptr::null_mut(),
-            };
+        let input = CString::new("/tmp/in.pdf").unwrap();
+        let output = CString::new("/tmp/out.pdf").unwrap();
+        let mut result = PdfAConversionResult {
+            success: false,
+            error_message: ptr::null_mut(),
+            output_path: ptr::null_mut(),
+        };
 
-            pdfa_converter_convert(
-                ptr::null_mut(),
-                input.as_ptr(),
-                output.as_ptr(),
-                &mut result as *mut _,
-            );
+        pdfa_converter_convert(
+            ptr::null_mut(),
+            input.as_ptr(),
+            output.as_ptr(),
+            &mut result as *mut _,
+        );
 
-            assert!(!result.success);
-            pdfa_converter_free_result(&mut result as *mut _);
-        }
+        assert!(!result.success);
+        pdfa_converter_free_result(&mut result as *mut _);
     }
 
     #[test]
@@ -483,16 +465,14 @@ mod tests {
 
     #[test]
     fn test_free_result_multiple_times_no_crash() {
-        unsafe {
-            let mut result = PdfAConversionResult {
-                success: false,
-                error_message: make_string("test"),
-                output_path: make_string("/tmp/out.pdf"),
-            };
-            pdfa_converter_free_result(&mut result as *mut _);
-            // Double free: pointers are null now, should be safe.
-            pdfa_converter_free_result(&mut result as *mut _);
-        }
+        let mut result = PdfAConversionResult {
+            success: false,
+            error_message: make_string("test"),
+            output_path: make_string("/tmp/out.pdf"),
+        };
+        pdfa_converter_free_result(&mut result as *mut _);
+        // Double free: pointers are null now, should be safe.
+        pdfa_converter_free_result(&mut result as *mut _);
     }
 
     #[test]
@@ -560,25 +540,23 @@ mod tests {
 
     #[test]
     fn test_options_with_strings() {
-        unsafe {
-            let title = CString::new("Test Title").unwrap();
-            let author = CString::new("Alice").unwrap();
+        let title = CString::new("Test Title").unwrap();
+        let author = CString::new("Alice").unwrap();
 
-            let opts = PdfAConversionOptions {
-                level: PdfALevelC::PdfA2b,
-                validate: true,
-                embed_fonts: false,
-                compress: false,
-                color_profile: ptr::null(),
-                title: title.as_ptr(),
-                author: author.as_ptr(),
-                subject: ptr::null(),
-                creator: ptr::null(),
-            };
+        let opts = PdfAConversionOptions {
+            level: PdfALevelC::PdfA2b,
+            validate: true,
+            embed_fonts: false,
+            compress: false,
+            color_profile: ptr::null(),
+            title: title.as_ptr(),
+            author: author.as_ptr(),
+            subject: ptr::null(),
+            creator: ptr::null(),
+        };
 
-            let conv = pdfa_converter_new(&opts as *const _);
-            assert!(!conv.is_null());
-            pdfa_converter_free(conv);
-        }
+        let conv = pdfa_converter_new(&opts as *const _);
+        assert!(!conv.is_null());
+        pdfa_converter_free(conv);
     }
 }

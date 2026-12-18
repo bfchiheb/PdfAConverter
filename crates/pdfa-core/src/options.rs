@@ -48,17 +48,9 @@ impl ConversionOptions {
 }
 
 /// Builder for [`ConversionOptions`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ConversionOptionsBuilder {
     options: ConversionOptions,
-}
-
-impl Default for ConversionOptionsBuilder {
-    fn default() -> Self {
-        Self {
-            options: ConversionOptions::default(),
-        }
-    }
 }
 
 impl ConversionOptionsBuilder {

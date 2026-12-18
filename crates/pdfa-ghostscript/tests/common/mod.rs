@@ -1,4 +1,6 @@
-/// Shared helpers for Ghostscript integration tests.
+//! Shared helpers for Ghostscript integration tests.
+
+#![allow(dead_code)]
 
 use std::path::Path;
 
@@ -79,10 +81,11 @@ pub fn create_multi_page_pdf(path: &Path, page_count: usize) {
     pdf.extend_from_slice(b"%PDF-1.4\n");
     pdf.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
-    let mut kids: Vec<String> = (0..page_count).map(|i| format!("{} 0 R", 3 + i)).collect();
+    let kids: Vec<String> = (0..page_count).map(|i| format!("{} 0 R", 3 + i)).collect();
     let pages_entry = format!(
         "2 0 obj\n<< /Type /Pages /Kids [{}] /Count {} >>\nendobj\n",
-        kids.join(" "), page_count
+        kids.join(" "),
+        page_count
     );
     pdf.extend_from_slice(pages_entry.as_bytes());
 
@@ -110,7 +113,8 @@ pub fn create_multi_page_pdf(path: &Path, page_count: usize) {
         let page_len = format!(
             "{} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n",
             3 + 1
-        ).len();
+        )
+        .len();
         xref.push_str(&format!("{:010} 00000 n \n", pos));
         pos += page_len;
     }

@@ -64,33 +64,17 @@ impl ConversionResult {
 
     /// Create a failed result.
     pub fn failure(errors: Vec<String>) -> Self {
-        Self {
-            success: false,
-            output_path: None,
-            warnings: Vec::new(),
-            errors,
-        }
+        Self { success: false, output_path: None, warnings: Vec::new(), errors }
     }
 }
 
 /// Outcome of a validation operation.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ValidationResult {
     pub valid: bool,
     pub pdf_a_level: Option<PdfALevel>,
     pub errors: Vec<String>,
     pub warnings: Vec<String>,
-}
-
-impl Default for ValidationResult {
-    fn default() -> Self {
-        Self {
-            valid: false,
-            pdf_a_level: None,
-            errors: Vec::new(),
-            warnings: Vec::new(),
-        }
-    }
 }
 
 impl ValidationResult {
