@@ -6,7 +6,7 @@
 
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter</artifactId>
-    <version>0.1.0-snapshot</version>
+    <version>0.1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>PDF/A Converter</name>
@@ -15,7 +15,14 @@
 
     <licenses>
         <license>
-            <name>MIT OR Apache-2.0</name>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+            <distribution>repo</distribution>
+        </license>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
         </license>
     </licenses>
 

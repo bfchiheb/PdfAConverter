@@ -1,64 +1,154 @@
 # PDF/A Converter
 
-A cross-language PDF/A conversion library with a Rust core, Ghostscript backend, and Java package published to Maven Central.
+A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-line interface, and a JNA-based Java library.
 
-## Repository Layout
+> **Project status: pre-release (0.1.0).** The project is under active development. Public APIs, native ABI, and packaging may change before the first stable release. The Java library is not yet published to Maven Central.
 
-```
-pdfa/
-├── crates/
-│   ├── pdfa-core/       # Core API (backend-agnostic)
-│   ├── pdfa-ghostscript/ # Ghostscript backend implementation
-│   ├── pdfa-ffi/        # C-compatible FFI layer
-│   └── pdfa-cli/        # Command-line interface
-├── bindings/
-│   └── java/            # JNA-based Java wrapper
-├── examples/
-│   └── java-integration/ # Java integration tests
-└── .github/
-```
+## Features
 
-## Milestones
+- Convert PDF files to PDF/A with Ghostscript.
+- Expose all eight PDF/A levels through the API: PDF/A-1b, 1a, 2b, 2a, 2u, 3b, 3a, and 3u.
+- Backend-agnostic Rust core API (`pdfa-core`).
+- Command-line tool (`pdfa`) with `convert`, `validate`, and `info` commands.
+- Stable C ABI (`pdfa-ffi`) for native integration.
+- Java 11+ wrapper using JNA with a builder-style API.
 
-- [x] Milestone 1: Project Bootstrap (Cargo workspace, crates created)
-- [ ] Milestone 2: Core API (backend-independent API)
-- [ ] Milestone 3: Ghostscript Backend
-- [ ] Milestone 4: CLI
-- [ ] Milestone 5: Testing
-- [ ] Milestone 6: FFI Layer
-- [ ] Milestone 7: Java Binding
-- [ ] Milestone 8: Packaging
-- [ ] Milestone 9: Validation
-- [ ] Milestone 10: CI
-- [ ] Milestone 11: Future Extensions
+## Project Status and Known Limitations
 
-## Development
+This is an early-stage project. Before relying on it in production, review these current limitations:
 
-### Prerequisites
+- **Maven Central:** not published yet. Build and install the Java library locally for now.
+- **Java native library:** the JAR currently bundles a Linux x86-64 native library only. Other platforms must provide `libpdfa_ffi` on `java.library.path`.
+- **Ghostscript dependency:** Ghostscript (`gs`) must be installed and available on `PATH`. The Java wrapper does not yet expose a custom Ghostscript path.
+- **Validation:** `validate` currently delegates to Ghostscript and does not replace a dedicated conformance validator such as veraPDF. veraPDF integration is planned.
+- **Options not fully wired:** metadata options (`title`, `author`, `subject`, `creator`) and the post-conversion `validate` flag are accepted by the API but not yet fully applied by the Ghostscript backend.
+- **Platform testing:** automated testing is currently focused on Linux x86-64. Cross-platform packaging and CI coverage are in progress.
 
-- Rust 1.70+ (install via [rustup](https://rustup.rs/))
-- Ghostscript (for conversion)
+## Requirements
 
-### Building
+- **Rust:** 1.70 or newer (install via [rustup](https://rustup.rs/)).
+- **Ghostscript:** required for conversion, validation, and page-count extraction. Tested with Ghostscript 10.x.
+- **Java (for the Java library):** JDK 11 or newer and Maven 3.8+.
+
+## Third-Party Dependencies and Licensing
+
+This project does **not** bundle or redistribute Ghostscript. The converter invokes a separately installed Ghostscript executable as an external process; no Ghostscript code is linked into this project's libraries, CLI, or JAR.
+
+Ghostscript is distributed by Artifex Software under the GNU Affero General Public License v3 (AGPL-3.0) or a commercial license. If you install, redistribute, or offer network access to Ghostscript, you are responsible for complying with Ghostscript's license terms. The MIT OR Apache-2.0 license of this project applies only to this project's own source code and artifacts.
+
+## Building from Source
+
+### Rust workspace
 
 ```bash
-cargo build --all
+cargo build --release --all
 ```
 
-### Testing
+Run the CLI from source:
+
+```bash
+cargo run --package pdfa-cli -- --help
+```
+
+Run the Rust test suite:
 
 ```bash
 cargo test --all
 ```
 
-### Running the CLI
+### Java library
+
+The Java wrapper loads the native FFI library from its classpath resources. On Linux x86-64, build the release library and place it in the resource directory before packaging:
 
 ```bash
-cargo run --package pdfa-cli -- convert -i input.pdf -o output.pdfa
-cargo run --package pdfa-cli -- validate -i input.pdf
+cargo build --release -p pdfa-ffi
+mkdir -p bindings/java/src/main/resources/linux-x86-64
+cp target/release/libpdfa_ffi.so bindings/java/src/main/resources/linux-x86-64/
+
+cd bindings/java
+mvn test
+mvn install
+```
+
+Run the Java integration tests against the locally installed artifact:
+
+```bash
+cd examples/java-integration
+mvn test
+```
+
+## Usage
+
+### Java
+
+```java
+import ai.pdfa.ConversionResult;
+import ai.pdfa.PdfAConverter;
+import ai.pdfa.PdfALevel;
+
+import java.nio.file.Path;
+
+public class Example {
+    public static void main(String[] args) {
+        Path input = Path.of("input.pdf");
+        Path output = Path.of("output.pdf");
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+                .level(PdfALevel.PDFA_2B)
+                .embedFonts(true)
+                .compress(true)
+                .build()) {
+
+            ConversionResult result = converter.convert(input, output);
+            if (!result.success()) {
+                throw new IllegalStateException(
+                    "Conversion failed: " + result.errorMessage());
+            }
+        }
+    }
+}
+```
+
+### Command line
+
+```bash
+# Convert to PDF/A-2b
+cargo run --package pdfa-cli -- convert -i input.pdf -o output.pdf
+
+# Validate a file
+cargo run --package pdfa-cli -- validate -i output.pdf --level 2b
+
+# Show basic file information
 cargo run --package pdfa-cli -- info -i input.pdf
 ```
 
+## Repository Layout
+
+```text
+.
+├── crates/
+│   ├── pdfa-core/         # Backend-agnostic core types, options, and traits
+│   ├── pdfa-ghostscript/  # Ghostscript backend implementation
+│   ├── pdfa-ffi/          # C ABI, C header, and native library
+│   └── pdfa-cli/          # Command-line interface
+├── bindings/
+│   └── java/              # JNA-based Java wrapper
+├── examples/
+│   └── java-integration/  # Java integration test project
+└── .github/workflows/     # CI workflows
+```
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+To report a security vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
 ## License
 
-MIT OR Apache-2.0
+Licensed under either of the following, at your option:
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
