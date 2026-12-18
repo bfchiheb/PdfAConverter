@@ -55,6 +55,11 @@ class PdfAConverterTest {
     }
 
     @Test
+    void testBuilderRejectsNullLevel() {
+        assertThrows(NullPointerException.class, () -> PdfAConverter.builder().level(null));
+    }
+
+    @Test
     void testVersion() {
         String version = PdfAConverter.version();
         assertNotNull(version);
@@ -71,5 +76,38 @@ class PdfAConverterTest {
             assertNotNull(converter);
             converter.close();
         });
+    }
+
+    @Test
+    void testCloseIsIdempotent() {
+        PdfAConverter converter = PdfAConverter.builder().build();
+        converter.close();
+        assertDoesNotThrow(converter::close);
+        assertDoesNotThrow(converter::close);
+    }
+
+    @Test
+    void testOperationsAfterCloseThrow(@TempDir Path tempDir) {
+        PdfAConverter converter = PdfAConverter.builder().build();
+        converter.close();
+
+        Path input = tempDir.resolve("input.pdf");
+        Path output = tempDir.resolve("output.pdf");
+
+        assertThrows(IllegalStateException.class, () -> converter.convert(input, output));
+        assertThrows(IllegalStateException.class, () -> converter.validate(input));
+        assertThrows(IllegalStateException.class, () -> converter.info(input));
+    }
+
+    @Test
+    void testNullPathArgumentsRejected(@TempDir Path tempDir) {
+        try (PdfAConverter converter = PdfAConverter.builder().build()) {
+            Path file = tempDir.resolve("file.pdf");
+
+            assertThrows(NullPointerException.class, () -> converter.convert(null, file));
+            assertThrows(NullPointerException.class, () -> converter.convert(file, null));
+            assertThrows(NullPointerException.class, () -> converter.validate(null));
+            assertThrows(NullPointerException.class, () -> converter.info(null));
+        }
     }
 }
