@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Open-source project documentation: README, contribution guide, code of conduct, security policy, and changelog.
 - MIT License text and package metadata.
 
+### Changed
+
+- Java package renamed from `ai.pdfa` to `tn.technes.pdfaconverter`.
+
 ### Fixed
 
 - Rust formatting and clippy configuration, and baseline Rust test failures.

@@ -1,4 +1,4 @@
-package ai.pdfa;
+package tn.technes.pdfaconverter;
 
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;

@@ -1,4 +1,4 @@
-package ai.pdfa;
+package tn.technes.pdfaconverter;
 
 /**
  * Exception thrown when a PDF/A operation fails or the native library cannot
