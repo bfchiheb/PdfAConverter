@@ -32,5 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Java `PdfAConverter` is now safe to close multiple times, rejects operations after close with `IllegalStateException`, validates null arguments, and always releases native result memory.
 - Java API now throws `PdfAException` for failed conversions and info operations; validation still reports non-compliance through `ValidationResult`.
 - Added Javadoc and package documentation for the public Java API and clarified thread-safety and error-handling behavior.
+- Hardened the C FFI: validated PDF/A levels without invalid enum decoding, added null-path checks, contained panics across `extern "C"`, handled non-UTF-8 Unix paths, and documented zero-initialization/ownership rules.
+- Extended the C ABI and Java API with conversion/validation warnings, validation level, complete PDF metadata fields, and a custom Ghostscript path option.
 
 [Unreleased]: https://github.com/bfchiheb/PdfAConverter/commits/develop

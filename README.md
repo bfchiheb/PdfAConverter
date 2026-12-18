@@ -19,9 +19,10 @@ This is an early-stage project. Before relying on it in production, review these
 
 - **Maven Central:** not published yet. Build and install the Java library locally for now.
 - **Java native library:** the JAR currently bundles a Linux x86-64 native library only. Other platforms must provide `libpdfa_ffi` on `java.library.path`.
-- **Ghostscript dependency:** Ghostscript (`gs`) must be installed and available on `PATH`. The Java wrapper does not yet expose a custom Ghostscript path.
+- **Ghostscript dependency:** Ghostscript (`gs`) must be installed and available on `PATH`, or supplied explicitly with `PdfAConverter.Builder.ghostscriptPath(Path)`.
 - **Validation:** `validate` currently delegates to Ghostscript and does not replace a dedicated conformance validator such as veraPDF. veraPDF integration is planned.
 - **Options not fully wired:** metadata options (`title`, `author`, `subject`, `creator`) and the post-conversion `validate` flag are accepted by the API but not yet fully applied by the Ghostscript backend.
+- **Metadata extraction:** conversion warnings and result fields are exposed by the Java API, but the Ghostscript backend does not yet populate most document metadata fields (`title`, `author`, `subject`, `creator`, `producer`, `creationDate`, `isEncrypted`).
 - **Platform testing:** automated testing is currently focused on Linux x86-64. Cross-platform packaging and CI coverage are in progress.
 
 ## Requirements

@@ -5,6 +5,9 @@ import com.sun.jna.Pointer;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -75,8 +78,9 @@ public final class PdfAConverter implements AutoCloseable {
      * Builder for {@link PdfAConverter} instances.
      *
      * <p>Defaults: PDF/A-2b target level, validation disabled, font embedding
-     * and compression enabled, and no color profile or document metadata.
-     * Optional string options accept {@code null} to leave them unset.
+     * and compression enabled, and no color profile, document metadata, or
+     * custom Ghostscript path. Optional values accept {@code null} to leave
+     * them unset.
      *
      * <p>Some options are not yet applied by the current Ghostscript backend;
      * see the project README for current limitations.
@@ -91,6 +95,7 @@ public final class PdfAConverter implements AutoCloseable {
         private String author;
         private String subject;
         private String creator;
+        private String ghostscriptPath;
 
         Builder() {
         }
@@ -207,6 +212,20 @@ public final class PdfAConverter implements AutoCloseable {
         }
 
         /**
+         * Sets an explicit path to the Ghostscript executable.
+         *
+         * <p>When unset, the backend searches {@code PATH} and common
+         * installation locations.
+         *
+         * @param ghostscriptPath path to the Ghostscript executable, or {@code null} for auto-detection
+         * @return this builder
+         */
+        public Builder ghostscriptPath(Path ghostscriptPath) {
+            this.ghostscriptPath = ghostscriptPath == null ? null : ghostscriptPath.toString();
+            return this;
+        }
+
+        /**
          * Creates a converter with the configured options.
          *
          * @return a new converter instance that must be closed after use
@@ -224,6 +243,7 @@ public final class PdfAConverter implements AutoCloseable {
             opts.author = author;
             opts.subject = subject;
             opts.creator = creator;
+            opts.ghostscript_path = ghostscriptPath;
             opts.write();
 
             Pointer handle = nativeLib().pdfa_converter_new(opts);
@@ -252,7 +272,7 @@ public final class PdfAConverter implements AutoCloseable {
      *
      * @param input path to the source PDF
      * @param output path where the converted PDF should be written
-     * @return conversion result containing the output path
+     * @return conversion result containing the output path and any warnings
      * @throws NullPointerException if {@code input} or {@code output} is {@code null}
      * @throws IllegalStateException if this converter is closed
      * @throws PdfAException if the conversion fails
@@ -278,7 +298,11 @@ public final class PdfAConverter implements AutoCloseable {
                 );
             }
 
-            return new ConversionResult(readString(nativeResult.output_path));
+            String outputPath = readString(nativeResult.output_path);
+            if (outputPath == null) {
+                throw new PdfAException("Native backend returned no output path");
+            }
+            return new ConversionResult(outputPath, readMessages(nativeResult.warnings));
         } finally {
             nativeLib().pdfa_converter_free_result(nativeResult);
         }
@@ -303,7 +327,10 @@ public final class PdfAConverter implements AutoCloseable {
             nativeResult.read();
 
             return new ValidationResult(
-                nativeResult.valid != 0, readString(nativeResult.error_message)
+                nativeResult.valid != 0,
+                readString(nativeResult.error_message),
+                readMessages(nativeResult.warnings),
+                readLevel(nativeResult.pdf_a_level)
             );
         } finally {
             nativeLib().pdfa_converter_free_validation_result(nativeResult);
@@ -311,7 +338,7 @@ public final class PdfAConverter implements AutoCloseable {
     }
 
     /**
-     * Reads basic information from a PDF file.
+     * Reads metadata and basic information from a PDF file.
      *
      * @param input path to the PDF
      * @return information about the PDF
@@ -333,10 +360,20 @@ public final class PdfAConverter implements AutoCloseable {
                 throw new PdfAException(errorMessage);
             }
 
+            Boolean encrypted = nativeResult.is_encrypted < 0
+                ? null
+                : nativeResult.is_encrypted != 0;
+
             return new InfoResult(
                 nativeResult.pages,
                 readString(nativeResult.title),
-                readString(nativeResult.author)
+                readString(nativeResult.author),
+                readString(nativeResult.subject),
+                readString(nativeResult.creator),
+                readString(nativeResult.producer),
+                readString(nativeResult.creation_date),
+                encrypted,
+                readLevel(nativeResult.pdf_a_level)
             );
         } finally {
             nativeLib().pdfa_converter_free_info_result(nativeResult);
@@ -361,5 +398,30 @@ public final class PdfAConverter implements AutoCloseable {
 
     private static String readString(Pointer pointer) {
         return pointer == null ? null : pointer.getString(0, NATIVE_ENCODING);
+    }
+
+    private static List<String> readMessages(Pointer pointer) {
+        String value = readString(pointer);
+        if (value == null || value.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> messages = new ArrayList<>();
+        for (String line : value.split("\n")) {
+            if (!line.isEmpty()) {
+                messages.add(line);
+            }
+        }
+        return Collections.unmodifiableList(messages);
+    }
+
+    private static PdfALevel readLevel(int value) {
+        if (value < 0) {
+            return null;
+        }
+        try {
+            return PdfALevel.fromNative(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

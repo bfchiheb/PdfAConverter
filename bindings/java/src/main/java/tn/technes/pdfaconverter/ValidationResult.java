@@ -1,5 +1,8 @@
 package tn.technes.pdfaconverter;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -11,10 +14,15 @@ import java.util.Objects;
 public final class ValidationResult {
     private final boolean valid;
     private final String errorMessage;
+    private final List<String> warnings;
+    private final PdfALevel pdfALevel;
 
-    ValidationResult(boolean valid, String errorMessage) {
+    ValidationResult(boolean valid, String errorMessage, List<String> warnings,
+                     PdfALevel pdfALevel) {
         this.valid = valid;
         this.errorMessage = errorMessage;
+        this.warnings = Collections.unmodifiableList(new ArrayList<>(warnings));
+        this.pdfALevel = pdfALevel;
     }
 
     /**
@@ -35,21 +43,45 @@ public final class ValidationResult {
         return errorMessage;
     }
 
+    /**
+     * Returns warnings reported during validation.
+     *
+     * @return unmodifiable list of warnings, empty if there were none
+     */
+    public List<String> warnings() {
+        return warnings;
+    }
+
+    /**
+     * Returns the PDF/A level associated with the validation result.
+     *
+     * @return PDF/A level, or {@code null} if none was reported
+     */
+    public PdfALevel pdfALevel() {
+        return pdfALevel;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         ValidationResult that = (ValidationResult) o;
-        return valid == that.valid && Objects.equals(errorMessage, that.errorMessage);
+        return valid == that.valid
+            && Objects.equals(errorMessage, that.errorMessage)
+            && Objects.equals(warnings, that.warnings)
+            && pdfALevel == that.pdfALevel;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(valid, errorMessage);
+        return Objects.hash(valid, errorMessage, warnings, pdfALevel);
     }
 
     @Override
     public String toString() {
-        return "ValidationResult[valid=" + valid + ", errorMessage=" + errorMessage + "]";
+        return "ValidationResult[valid=" + valid
+            + ", errorMessage=" + errorMessage
+            + ", warnings=" + warnings
+            + ", pdfALevel=" + pdfALevel + "]";
     }
 }
