@@ -8,6 +8,7 @@ Spring Boot 3 auto-configuration for the `pdfa-converter` Java library.
 - Spring Boot 3.x
 - The core `pdfa-converter` library (`0.1.0-SNAPSHOT`)
 - Ghostscript installed on `PATH` or configured with `pdfaconverter.ghostscript-path`
+- Native libraries bundled by the core JAR for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64
 
 The core `pdfa-converter` artifact remains Spring-free and Java 11 compatible.
 This starter targets Spring Boot 3 applications.
