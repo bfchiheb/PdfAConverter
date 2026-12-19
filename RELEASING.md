@@ -26,8 +26,8 @@ Central.
 1. Ensure `develop` is green and the release changes are approved/merged.
 2. Update `CHANGELOG.md`, `README.md`, and any version references for the release.
    The release workflow derives the Maven version from the tag and updates the
-   module POMs for the publish build automatically; committed POMs may remain on
-   `0.1.0-SNAPSHOT`.
+   module POMs for the publish build automatically; committed POMs remain on
+   the current `-SNAPSHOT` development version.
 3. Create and push the release tag:
 
    ```bash
