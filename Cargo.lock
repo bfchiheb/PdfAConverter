@@ -702,6 +702,7 @@ dependencies = [
  "log",
  "pdfa-core",
  "pdfa-ghostscript",
+ "tempfile",
 ]
 
 [[package]]

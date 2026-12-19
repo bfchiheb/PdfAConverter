@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ghostscript conversion backend producing PDF/A-1b, PDF/A-2b, and PDF/A-3b output with embedded ICC output intents.
 - Document metadata support (`title`, `author`, `subject`, `creator`) during conversion.
 - Metadata extraction for title, author, subject, creator, producer, creation date, page count, encryption status, and detected PDF/A level.
-- Command-line interface with `convert` and `info` commands.
+- Command-line interface with `convert` and `info` commands, including metadata, color profile, compression, font embedding, and custom Ghostscript path options.
+- CLI `info` command reports full extracted metadata, encryption status, and detected PDF/A level without requiring Ghostscript.
 - C-compatible FFI layer and C header.
 - JNA-based Java wrapper with a builder-style API, including custom Ghostscript path support.
 - Java integration test project backed by local fixtures (no network dependency).
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Java package renamed from `ai.pdfa` to `tn.technes.pdfaconverter`.
 - Java API now throws `PdfAException` for failed conversions and info operations.
 - Ghostscript conversion now rejects unsupported accessible/Unicode (A/U) conversion levels with a clear error.
+- CLI `convert` now accepts only supported conversion levels (`1b`, `2b`, `3b`), and `info` no longer accepts the unused `--ghostscript-path` option.
 
 ### Fixed
 
@@ -40,5 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extended the C ABI and Java API with conversion warnings, complete PDF metadata fields, and a custom Ghostscript path option.
 - Info extraction now reads PDF metadata (Info dictionary and XMP), page count, encryption status, and PDF/A level using lopdf.
 - Java integration tests now verify metadata output, custom Ghostscript path handling, and failure/reuse behavior.
+- Added end-to-end CLI tests for conversion with metadata, Ghostscript path, info output, and exit codes; refactored CLI argument plumbing.
 
 [Unreleased]: https://github.com/bfchiheb/PdfAConverter/commits/develop
