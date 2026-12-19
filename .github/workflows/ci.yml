@@ -78,3 +78,56 @@ jobs:
       - name: Run Java integration tests
         run: mvn -B test
         working-directory: examples/java-integration
+
+  spring-boot-starter:
+    name: Spring Boot 3 starter (Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Ghostscript
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+          cache-dependency-path: |
+            bindings/java/pom.xml
+            bindings/spring-boot-starter/pom.xml
+            examples/spring-boot-basic/pom.xml
+
+      - name: Build native library
+        run: cargo build --release -p pdfa-ffi
+
+      - name: Bundle native library in JAR resources
+        run: |
+          mkdir -p bindings/java/src/main/resources/linux-x86-64
+          cp target/release/libpdfa_ffi.so bindings/java/src/main/resources/linux-x86-64/
+
+      - name: Install core Java library
+        run: mvn -B install -DskipTests
+        working-directory: bindings/java
+
+      - name: Run Spring Boot starter tests
+        run: mvn -B test
+        working-directory: bindings/spring-boot-starter
+
+      - name: Install Spring Boot starter
+        run: mvn -B install -DskipTests
+        working-directory: bindings/spring-boot-starter
+
+      - name: Run Spring Boot example
+        run: >-
+          mvn -B -q spring-boot:run
+          -Dspring-boot.run.arguments="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/spring-boot-example.pdf"
+        working-directory: examples/spring-boot-basic
