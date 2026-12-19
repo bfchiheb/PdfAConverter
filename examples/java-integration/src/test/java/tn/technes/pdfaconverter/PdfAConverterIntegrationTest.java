@@ -1,27 +1,20 @@
 package tn.technes.pdfaconverter;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.URL;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PdfAConverterIntegrationTest {
-
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(10))
-        .build();
 
     private static Path OUTPUT_DIR;
 
@@ -32,89 +25,103 @@ class PdfAConverterIntegrationTest {
         System.out.println("Output directory: " + OUTPUT_DIR);
     }
 
-    private static Path downloadPdf(String url, String name) throws Exception {
-        Path file = OUTPUT_DIR.resolve(name);
-        if (Files.exists(file)) {
-            return file;
+    private static Path copyResource(String name, Path destination) throws IOException {
+        try (InputStream input = PdfAConverterIntegrationTest.class.getResourceAsStream("/" + name)) {
+            assertNotNull(input, name + " not found on classpath");
+            Files.copy(input, destination, StandardCopyOption.REPLACE_EXISTING);
         }
-        System.out.println("Downloading " + url + " ...");
-        HttpRequest req = HttpRequest.newBuilder()
-            .uri(URI.create(url))
-            .timeout(Duration.ofSeconds(30))
-            .GET()
-            .build();
-        HttpResponse<InputStream> res = HTTP.send(req, HttpResponse.BodyHandlers.ofInputStream());
-        assertEquals(200, res.statusCode(), "Failed to download " + url);
-        Files.copy(res.body(), file);
-        assertTrue(Files.size(file) > 0, "Downloaded file is empty: " + url);
-        System.out.println("  -> " + file + " (" + Files.size(file) + " bytes)");
-        return file;
+        return destination;
+    }
+
+    private static Path inputFixture(String name) throws IOException {
+        return copyResource(name, OUTPUT_DIR.resolve(name));
+    }
+
+    private static Path findGhostscript() {
+        String override = System.getenv("GS_PATH");
+        if (override != null && !override.isEmpty()) {
+            Path path = Path.of(override);
+            if (Files.isRegularFile(path)) {
+                return path;
+            }
+        }
+
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null) {
+            return null;
+        }
+        for (String dir : pathEnv.split(File.pathSeparator)) {
+            if (dir.isEmpty()) {
+                continue;
+            }
+            for (String name : new String[]{"gs", "gswin64c", "gswin64c.exe", "gswin32c.exe"}) {
+                Path candidate = Path.of(dir).resolve(name);
+                if (Files.isRegularFile(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
     }
 
     @Test
-    void convertW3cDummyPdf() throws Exception {
-        Path input = downloadPdf(
-            "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-            "dummy.pdf"
-        );
+    void convertDevExamplePdf() throws Exception {
+        Path input = inputFixture("dev-example.pdf");
 
-        Path output = OUTPUT_DIR.resolve("dummy-pdfa2b.pdf");
-        Files.deleteIfExists(output);
-
-        try (PdfAConverter converter = PdfAConverter.builder()
-            .level(PdfALevel.PDFA_2B)
-            .build()) {
-
-            ConversionResult result = converter.convert(input, output);
-            assertNotNull(result.outputPath());
-            assertNotNull(result.warnings());
-            assertTrue(Files.exists(output), "Output file not created");
-            assertTrue(Files.size(output) > 0, "Output file is empty");
-
-            System.out.println("Converted -> " + output + " (" + Files.size(output) + " bytes)");
-
-            // Check info
-            InfoResult info = converter.info(output);
-            assertTrue(info.pages() == -1 || info.pages() >= 1,
-                "Unexpected page count: " + info.pages());
-        }
-    }
-
-    @Test
-    void convertW3cDummyPdfToMultipleLevels() throws Exception {
-        Path input = downloadPdf(
-            "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-            "dummy.pdf"
-        );
-
-        for (PdfALevel level : new PdfALevel[]{
-            PdfALevel.PDFA_2B, PdfALevel.PDFA_3B
-        }) {
-            String levelName = level.name().toLowerCase();
-            Path output = OUTPUT_DIR.resolve("dummy-" + levelName + ".pdf");
+        for (PdfALevel level : new PdfALevel[]{PdfALevel.PDFA_2B, PdfALevel.PDFA_3B}) {
+            Path output = OUTPUT_DIR.resolve("dev-example-" + level.name().toLowerCase() + ".pdf");
 
             try (PdfAConverter converter = PdfAConverter.builder()
                 .level(level)
+                .embedFonts(true)
+                .compress(true)
+                .build()) {
+
+                ConversionResult result = converter.convert(input, output);
+                assertNotNull(result.outputPath());
+                assertNotNull(result.warnings());
+                assertTrue(Files.exists(output), "Output not created for " + level);
+
+                long outputSize = Files.size(output);
+                assertTrue(outputSize > 1000, "Output suspiciously small for " + level);
+                System.out.println("  " + level + " -> " + output + " (" + outputSize + " bytes)");
+
+                InfoResult info = converter.info(output);
+                assertEquals(6, info.pages());
+                assertEquals(level, info.pdfALevel());
+            }
+        }
+    }
+
+    @Test
+    void convertComplexPdf() throws Exception {
+        Path input = inputFixture("complex-test.pdf");
+
+        for (PdfALevel level : new PdfALevel[]{PdfALevel.PDFA_2B, PdfALevel.PDFA_3B}) {
+            Path output = OUTPUT_DIR.resolve("complex-" + level.name().toLowerCase() + ".pdf");
+
+            try (PdfAConverter converter = PdfAConverter.builder()
+                .level(level)
+                .embedFonts(true)
+                .compress(true)
                 .build()) {
 
                 ConversionResult result = converter.convert(input, output);
                 assertNotNull(result.outputPath());
                 assertTrue(Files.exists(output), "Output not created for " + level);
-                assertTrue(Files.size(output) > 0, "Output empty for " + level);
+                assertTrue(Files.size(output) > 1000, "Output suspiciously small for " + level);
 
-                System.out.println("Converted -> " + output + " (" + Files.size(output) + " bytes)");
+                InfoResult info = converter.info(output);
+                assertEquals(5, info.pages());
+                assertEquals(level, info.pdfALevel());
             }
         }
     }
 
     @Test
     void convertPdfWithMetadata() throws Exception {
-        Path input = downloadPdf(
-            "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-            "dummy.pdf"
-        );
-
-        Path output = OUTPUT_DIR.resolve("dummy-meta.pdf");
+        Path input = inputFixture("dev-example.pdf");
+        Path output = OUTPUT_DIR.resolve("dev-example-meta.pdf");
 
         try (PdfAConverter converter = PdfAConverter.builder()
             .level(PdfALevel.PDFA_3B)
@@ -126,118 +133,62 @@ class PdfAConverterIntegrationTest {
 
             ConversionResult result = converter.convert(input, output);
             assertNotNull(result.outputPath());
-            System.out.println("Converted -> " + output + " (" + Files.size(output) + " bytes)");
+
+            InfoResult info = converter.info(output);
+            assertEquals("Test Document", info.title());
+            assertEquals("Integration Test", info.author());
+            assertEquals("PDF/A Conversion Test", info.subject());
+            assertEquals("PdfAConverter Integration Tests", info.creator());
+            assertEquals(PdfALevel.PDFA_3B, info.pdfALevel());
         }
     }
 
     @Test
-    void convertComplexPdf() throws Exception {
-        URL resource = getClass().getResource("/complex-test.pdf");
-        assertNotNull(resource, "complex-test.pdf not found on classpath");
-        Path input = OUTPUT_DIR.resolve("complex-test.pdf");
-        Files.copy(resource.openStream(), input, StandardCopyOption.REPLACE_EXISTING);
-        long inputSize = Files.size(input);
-        System.out.println("Complex PDF input: " + input + " (" + inputSize + " bytes, 5 pages)");
+    void convertWithExplicitGhostscriptPath() throws Exception {
+        Path ghostscript = findGhostscript();
+        Assumptions.assumeTrue(ghostscript != null, "Ghostscript executable not found on PATH");
 
-        for (PdfALevel level : new PdfALevel[]{
-            PdfALevel.PDFA_2B, PdfALevel.PDFA_3B
-        }) {
-            String levelName = level.name().toLowerCase();
-            Path output = OUTPUT_DIR.resolve("complex-" + levelName + ".pdf");
-
-            try (PdfAConverter converter = PdfAConverter.builder()
-                .level(level)
-                .embedFonts(true)
-                .compress(true)
-                .build()) {
-
-                ConversionResult result = converter.convert(input, output);
-                assertNotNull(result.outputPath());
-                assertTrue(Files.exists(output), "Output not created for " + level);
-
-                long outputSize = Files.size(output);
-                System.out.println("Converted -> " + output + " (" + outputSize + " bytes)");
-
-                // Verify the output is reasonable: should not be empty
-                assertTrue(outputSize > 1000, "Output suspiciously small for " + level);
-
-                // Check info
-                InfoResult info = converter.info(output);
-                System.out.println("  Pages: " + info.pages()
-                    + ", Title: " + info.title()
-                    + ", Author: " + info.author());
-
-                // The complex PDF has 5 pages; GS NODISPLAY may return -1
-                assertTrue(info.pages() == -1 || info.pages() == 5,
-                    "Expected 5 pages or unknown (-1), got: " + info.pages());
-            }
-        }
-    }
-
-    @Test
-    void convertDevExamplePdf() throws Exception {
-        URL resource = getClass().getResource("/dev-example.pdf");
-        assertNotNull(resource, "dev-example.pdf not found on classpath");
-        Path input = OUTPUT_DIR.resolve("dev-example.pdf");
-        Files.copy(resource.openStream(), input, StandardCopyOption.REPLACE_EXISTING);
-        long inputSize = Files.size(input);
-        System.out.println("Dev example PDF input: " + input + " (" + inputSize + " bytes)");
-
-        for (PdfALevel level : new PdfALevel[]{
-            PdfALevel.PDFA_2B, PdfALevel.PDFA_3B
-        }) {
-            String levelName = level.name().toLowerCase();
-            Path output = OUTPUT_DIR.resolve("dev-example-" + levelName + ".pdf");
-
-            try (PdfAConverter converter = PdfAConverter.builder()
-                .level(level)
-                .embedFonts(true)
-                .compress(true)
-                .build()) {
-
-                ConversionResult result = converter.convert(input, output);
-                assertNotNull(result.outputPath());
-                assertTrue(Files.exists(output), "Output not created for " + level);
-
-                long outputSize = Files.size(output);
-                System.out.println("  " + level + " -> " + output + " (" + outputSize + " bytes)");
-
-                assertTrue(outputSize > 1000, "Output suspiciously small for " + level);
-
-                // Check info
-                InfoResult info = converter.info(output);
-                System.out.println("    pages: " + info.pages()
-                    + ", title: " + info.title()
-                    + ", author: " + info.author());
-            }
-        }
-    }
-
-    @Test
-    void convertRejectsNonExistentInput() {
-        Path input = OUTPUT_DIR.resolve("nonexistent.pdf");
-        Path output = OUTPUT_DIR.resolve("out.pdf");
+        Path input = inputFixture("dev-example.pdf");
+        Path output = OUTPUT_DIR.resolve("explicit-ghostscript-path.pdf");
 
         try (PdfAConverter converter = PdfAConverter.builder()
             .level(PdfALevel.PDFA_2B)
+            .ghostscriptPath(ghostscript)
+            .build()) {
+
+            ConversionResult result = converter.convert(input, output);
+            assertNotNull(result.outputPath());
+            assertTrue(Files.exists(output));
+            assertEquals(6, converter.info(output).pages());
+        }
+    }
+
+    @Test
+    void convertFailsWithInvalidGhostscriptPath(@TempDir Path tempDir) throws Exception {
+        Path input = inputFixture("complex-test.pdf");
+        Path output = OUTPUT_DIR.resolve("invalid-ghostscript-output.pdf");
+        Path missing = tempDir.resolve("missing-ghostscript-executable");
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+            .level(PdfALevel.PDFA_2B)
+            .ghostscriptPath(missing)
             .build()) {
 
             PdfAException error = assertThrows(
                 PdfAException.class, () -> converter.convert(input, output));
-            assertNotNull(error.getMessage(), "Should have error message");
+            assertNotNull(error.getMessage());
+            assertTrue(error.getMessage().toLowerCase().contains("ghostscript"),
+                "Expected a Ghostscript error, got: " + error.getMessage());
         }
     }
 
     @Test
-    void convertRejectsUnsupportedConformanceLevel() throws Exception {
-        URL resource = getClass().getResource("/dev-example.pdf");
-        assertNotNull(resource, "dev-example.pdf not found on classpath");
-        Path input = OUTPUT_DIR.resolve("unsupported-level-input.pdf");
-        Files.copy(resource.openStream(), input, StandardCopyOption.REPLACE_EXISTING);
-        Path output = OUTPUT_DIR.resolve("unsupported-level-output.pdf");
+    void convertRejectsNonExistentInput(@TempDir Path tempDir) {
+        Path input = tempDir.resolve("nonexistent.pdf");
+        Path output = tempDir.resolve("out.pdf");
 
         try (PdfAConverter converter = PdfAConverter.builder()
-            .level(PdfALevel.PDFA_2U)
+            .level(PdfALevel.PDFA_2B)
             .build()) {
 
             PdfAException error = assertThrows(
@@ -247,22 +198,27 @@ class PdfAConverterIntegrationTest {
     }
 
     @Test
-    void verifyVersion() {
-        String version = PdfAConverter.version();
-        assertNotNull(version);
-        assertFalse(version.isEmpty());
-        assertTrue(version.matches("\\d+\\.\\d+\\.\\d+"),
-            "Version should be semver, got: " + version);
+    void convertRejectsUnsupportedConformanceLevel(@TempDir Path tempDir) throws Exception {
+        Path input = inputFixture("dev-example.pdf");
+        Path output = tempDir.resolve("unsupported-level-output.pdf");
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+            .level(PdfALevel.PDFA_2U)
+            .build()) {
+
+            PdfAException error = assertThrows(
+                PdfAException.class, () -> converter.convert(input, output));
+            assertNotNull(error.getMessage());
+            assertTrue(error.getMessage().contains("PDF/A-1b"),
+                "Expected supported-level guidance, got: " + error.getMessage());
+        }
     }
 
     @Test
-    void reuseConverterAcrossConversionsAndFailures() throws Exception {
-        URL resource = getClass().getResource("/dev-example.pdf");
-        assertNotNull(resource, "dev-example.pdf not found on classpath");
-        Path input = OUTPUT_DIR.resolve("reuse-dev-example.pdf");
-        Files.copy(resource.openStream(), input, StandardCopyOption.REPLACE_EXISTING);
-
+    void reuseConverterAcrossConversionsAndFailures(@TempDir Path tempDir) throws Exception {
+        Path input = inputFixture("dev-example.pdf");
         Path output = OUTPUT_DIR.resolve("reuse-output.pdf");
+        Path missing = tempDir.resolve("does-not-exist.pdf");
         Files.deleteIfExists(output);
 
         try (PdfAConverter converter = PdfAConverter.builder()
@@ -273,16 +229,37 @@ class PdfAConverterIntegrationTest {
             assertNotNull(first.outputPath());
             assertTrue(Files.size(output) > 0);
 
-            assertThrows(PdfAException.class, () -> converter.convert(
-                OUTPUT_DIR.resolve("does-not-exist.pdf"), output));
+            assertThrows(PdfAException.class, () -> converter.convert(missing, output));
 
             ConversionResult second = converter.convert(input, output);
             assertNotNull(second.outputPath());
             assertTrue(Files.size(output) > 0);
-
-            InfoResult info = converter.info(output);
-            assertTrue(info.pages() == -1 || info.pages() >= 1,
-                "Unexpected page count: " + info.pages());
+            assertEquals(6, converter.info(output).pages());
         }
+    }
+
+    @Test
+    void infoReadsSourceMetadata() throws Exception {
+        Path input = inputFixture("dev-example.pdf");
+
+        try (PdfAConverter converter = PdfAConverter.builder().build()) {
+            InfoResult info = converter.info(input);
+
+            assertEquals(6, info.pages());
+            assertNotNull(info.title());
+            assertFalse(info.title().isEmpty());
+            assertNotNull(info.author());
+            assertEquals(Boolean.FALSE, info.isEncrypted());
+            assertNull(info.pdfALevel());
+        }
+    }
+
+    @Test
+    void verifyVersion() {
+        String version = PdfAConverter.version();
+        assertNotNull(version);
+        assertFalse(version.isEmpty());
+        assertTrue(version.matches("\\d+\\.\\d+\\.\\d+"),
+            "Version should be semver, got: " + version);
     }
 }

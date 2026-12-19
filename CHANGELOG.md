@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Command-line interface with `convert` and `info` commands.
 - C-compatible FFI layer and C header.
 - JNA-based Java wrapper with a builder-style API, including custom Ghostscript path support.
-- Java integration test project.
+- Java integration test project backed by local fixtures (no network dependency).
+- Runnable Java example project.
 - Open-source project documentation: README, contribution guide, code of conduct, security policy, and changelog.
 - MIT License text and package metadata.
 
@@ -38,5 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hardened the C FFI: validated PDF/A levels without invalid enum decoding, added null-path checks, contained panics across `extern "C"`, handled non-UTF-8 Unix paths, and documented zero-initialization/ownership rules.
 - Extended the C ABI and Java API with conversion warnings, complete PDF metadata fields, and a custom Ghostscript path option.
 - Info extraction now reads PDF metadata (Info dictionary and XMP), page count, encryption status, and PDF/A level using lopdf.
+- Java integration tests now verify metadata output, custom Ghostscript path handling, and failure/reuse behavior.
 
 [Unreleased]: https://github.com/bfchiheb/PdfAConverter/commits/develop
