@@ -286,8 +286,26 @@ jobs:
       - name: Install Ghostscript (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install ghostscript
-          echo "GS_PATH=$(command -v gs)" >> "$GITHUB_ENV"
+          if [ "$(uname -m)" = "arm64" ]; then
+            # Homebrew publishes Apple Silicon bottles for Ghostscript.
+            brew install ghostscript
+            GS_PATH="$(command -v gs)"
+          else
+            # Homebrew no longer publishes Intel macOS bottles for Ghostscript,
+            # so `brew install ghostscript` builds a large dependency tree from
+            # source. Use the universal Intel/Apple Silicon package instead.
+            curl -fsSL -o "$RUNNER_TEMP/ghostscript.pkg" \
+              "https://tug.org/~bvoisin/Ghostscript-10.08.1.pkg"
+            sudo installer -pkg "$RUNNER_TEMP/ghostscript.pkg" -target /
+            if [ -x /usr/local/bin/gs ]; then
+              GS_PATH="/usr/local/bin/gs"
+            else
+              GS_PATH="/usr/local/bin/gs-noX11"
+            fi
+          fi
+          echo "GS_PATH=$GS_PATH" >> "$GITHUB_ENV"
+          echo "$(dirname "$GS_PATH")" >> "$GITHUB_PATH"
+          "$GS_PATH" --version
 
       - name: Install Ghostscript (Windows)
         if: runner.os == 'Windows'
