@@ -213,7 +213,7 @@ jobs:
               set -euo pipefail
               if [ "$PACKAGE_MANAGER" = "apt" ]; then
                 apt-get update -qq
-                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-minimal >/dev/null
+                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3 >/dev/null
               else
                 dnf install -y -q python3 >/dev/null
               fi
