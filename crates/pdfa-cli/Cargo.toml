@@ -21,3 +21,6 @@ clap = { version = "4.4", features = ["derive"] }
 anyhow.workspace = true
 log.workspace = true
 env_logger.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

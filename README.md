@@ -130,13 +130,29 @@ public class Example {
 
 ### Command line
 
+Supported conversion levels are `1b`, `2b`, and `3b`.
+
 ```bash
 # Convert to PDF/A-2b
 cargo run --package pdfa-cli -- convert -i input.pdf -o output.pdf
 
-# Show basic file information
-cargo run --package pdfa-cli -- info -i input.pdf
+# Convert with metadata and an explicit Ghostscript executable
+cargo run --package pdfa-cli -- convert \
+  -i input.pdf -o output.pdf \
+  --level 3b \
+  --title "Annual Report" \
+  --author "Example Corp" \
+  --subject "Archive" \
+  --creator "Report Generator" \
+  --ghostscript-path /usr/bin/gs
+
+# Show metadata and basic file information (does not require Ghostscript)
+cargo run --package pdfa-cli -- info -i output.pdf
 ```
+
+`info` prints file size, page count, title, author, subject, creator, producer,
+creation date, encryption status, detected PDF/A level, and format.
+CLI usage errors exit with code `2`; runtime failures exit with code `1`.
 
 ## Repository Layout
 
