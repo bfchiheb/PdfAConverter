@@ -14,6 +14,7 @@ A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-li
 - Command-line tool (`pdfa`) with `convert` and `info` commands.
 - Stable C ABI (`pdfa-ffi`) for native integration.
 - Java 11+ wrapper using JNA with a builder-style API.
+- Prebuilt native libraries for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64, assembled into the Java JAR by CI.
 - Optional Spring Boot 3 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` properties, auto-configuration, and converter lifecycle management (Java 17+).
 
 ## Project Status and Known Limitations
@@ -22,12 +23,13 @@ This is an early-stage project. Before relying on it in production, review these
 
 - **Maven Central:** not published yet (core library and Spring Boot starter). Build and install artifacts locally for now.
 - **Spring Boot starter:** targets Spring Boot 3.x and requires Java 17+. The core Java library remains Java 11 compatible.
-- **Java native library:** the JAR currently bundles a Linux x86-64 native library only. Other platforms must provide `libpdfa_ffi` on `java.library.path`.
+- **Java native library:** supported targets are Linux x86-64, Linux ARM64, macOS Intel, macOS Apple Silicon, and Windows x86-64. CI builds and bundles all five libraries into the release JAR. Local Maven builds bundle the current platform's `cargo build` output. On other platforms, provide `libpdfa_ffi` on `java.library.path`.
+- **Linux glibc baseline:** Linux native libraries are built in `manylinux_2_28` containers and require glibc 2.28 or newer (verified by `scripts/check-glibc-baseline.sh`), covering RHEL/AlmaLinux/Rocky/Oracle Linux 8+, Ubuntu 20.04+, Debian 10+, and Amazon Linux 2023.
 - **Ghostscript dependency:** Ghostscript (`gs`) must be installed and available on `PATH`, or supplied explicitly (Rust: `with_ghostscript_path`, CLI: `--ghostscript-path`, Java: `PdfAConverter.Builder.ghostscriptPath(Path)`). An ICC profile is required for the PDF/A output intent; an sRGB profile is auto-detected from standard Ghostscript/system locations, or configured via `color_profile`.
 - **Supported conversion levels:** PDF/A-1b, PDF/A-2b, and PDF/A-3b. Ghostscript cannot produce accessible (a) or Unicode (u) conformance levels; requesting other levels is rejected with a clear error.
 - **No built-in validation:** the library is conversion-focused and does not ship a PDF/A validator. Use an external validation tool if you need formal conformance certification.
 - **Metadata extraction:** metadata is read from the PDF Info dictionary and XMP metadata when present. Fields absent from the source PDF remain unavailable (`null` / `None`).
-- **Platform testing:** automated testing is currently focused on Linux x86-64. Cross-platform packaging and CI coverage are in progress.
+- **Platform testing:** CI tests the Java wrapper on all supported platforms with JDK 11, 17, and 21, and the Spring Boot starter with JDK 17 and 21.
 
 ## Requirements
 
@@ -35,6 +37,18 @@ This is an early-stage project. Before relying on it in production, review these
 - **Ghostscript:** required for conversion. Tested with Ghostscript 10.x, including its ICC profiles.
 - **Java (core library):** JDK 11 or newer and Maven 3.8+.
 - **Java (Spring Boot starter):** JDK 17 or newer and Spring Boot 3.x with Maven 3.8+.
+
+## Platform Support
+
+| Platform | Architecture | Bundled JNA resource |
+|---|---|---|
+| Linux | x86-64 | `linux-x86-64/libpdfa_ffi.so` |
+| Linux | ARM64 | `linux-aarch64/libpdfa_ffi.so` |
+| macOS | Intel (x86-64) | `darwin-x86-64/libpdfa_ffi.dylib` |
+| macOS | Apple Silicon (ARM64) | `darwin-aarch64/libpdfa_ffi.dylib` |
+| Windows | x86-64 | `win32-x86-64/pdfa_ffi.dll` |
+
+Linux binaries target glibc 2.28+ and are built in CI inside `manylinux_2_28` containers (x86-64 and ARM64). CI also smoke-tests loading the bundled JAR library on AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, and Ubuntu 22.04/24.04. The cross-platform workflow builds each native library on its native runner, tests the Java wrapper and Spring Boot starter across JDK 11/17/21, and assembles an all-platform JAR as a CI artifact.
 
 ## Third-Party Dependencies and Licensing
 
@@ -66,17 +80,17 @@ cargo test --all
 
 ### Java library
 
-The Java wrapper loads the native FFI library from its classpath resources. On Linux x86-64, build the release library and place it in the resource directory before packaging:
+The Java wrapper loads the native FFI library from classpath resources. Build the native library for the current platform first; Maven automatically bundles `target/release` output for the detected OS/architecture:
 
 ```bash
 cargo build --release -p pdfa-ffi
-mkdir -p bindings/java/src/main/resources/linux-x86-64
-cp target/release/libpdfa_ffi.so bindings/java/src/main/resources/linux-x86-64/
 
 cd bindings/java
 mvn test
 mvn install
 ```
+
+No native binaries are committed to the repository. To assemble a JAR containing libraries for all supported platforms, stage them under `bindings/java/target/native-resources/<platform>/` (as the cross-platform CI workflow does) before running `mvn package`; override the staging directory with `-Dpdfa.native.bundle.dir=...` if needed.
 
 Run the Java integration tests against the locally installed artifact:
 
@@ -252,6 +266,9 @@ CLI usage errors exit with code `2`; runtime failures exit with code `1`.
 │   ├── pdfa-ghostscript/  # Ghostscript backend implementation
 │   ├── pdfa-ffi/          # C ABI, C header, and native library
 │   └── pdfa-cli/          # Command-line interface
+├── scripts/
+│   ├── check-glibc-baseline.sh  # Verifies Linux native library glibc floor (2.28)
+│   └── check-native-load.py     # Loads a native library as a compatibility smoke test
 ├── bindings/
 │   ├── java/                    # JNA-based Java wrapper
 │   └── spring-boot-starter/     # Optional Spring Boot 3 auto-configuration
@@ -259,7 +276,7 @@ CLI usage errors exit with code `2`; runtime failures exit with code `1`.
 │   ├── java-basic/              # Runnable Java conversion example
 │   ├── java-integration/        # Java integration test project
 │   └── spring-boot-basic/       # Runnable Spring Boot 3 starter example
-└── .github/workflows/           # CI workflows
+└── .github/workflows/           # CI and cross-platform packaging workflows
 ```
 
 ## Contributing

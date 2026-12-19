@@ -37,7 +37,10 @@ pdfa/
 │   ├── java-integration/   # Java integration tests
 │   ├── java-basic/         # Runnable Java example
 │   └── spring-boot-basic/  # Runnable Spring Boot starter example
-└── .github/workflows/      # CI
+├── scripts/
+│   ├── check-glibc-baseline.sh # Linux native glibc floor check (2.28)
+│   └── check-native-load.py    # Native library load smoke test
+└── .github/workflows/      # CI and cross-platform packaging
 ```
 
 ## Architecture
@@ -92,7 +95,11 @@ pdfa/
   `IllegalStateException`.
 - Blob conversion returns `BlobConversionResult` (`data()`, `size()`, `warnings()`); temporary files are library-owned and cleaned up automatically.
 - `close()` is idempotent and converter operations are synchronized.
-- Current JAR bundles a Linux x86-64 native library only.
+- No native binaries are committed. Maven profiles auto-bundle
+  `target/release` output for the current platform (Linux x86-64/ARM64, macOS
+  Intel/Apple Silicon, Windows x86-64); cross-platform CI builds all five and
+  assembles an all-platform JAR via `bindings/java/target/native-resources`
+  (overridable with `-Dpdfa.native.bundle.dir`).
 
 ### Spring Boot 3 starter
 
@@ -142,11 +149,16 @@ Java wrapper:
 
 ```bash
 cargo build --release -p pdfa-ffi
-mkdir -p bindings/java/src/main/resources/linux-x86-64
-cp target/release/libpdfa_ffi.so bindings/java/src/main/resources/linux-x86-64/
 (cd bindings/java && mvn -B clean install)
 (cd examples/java-integration && mvn -B test)
 ```
+
+Maven automatically bundles the current platform's `target/release` native
+library into the JAR. Native binaries are not committed; the cross-platform
+Linux native libraries are built in `manylinux_2_28` containers;
+the workflow verifies glibc <= 2.28 via `scripts/check-glibc-baseline.sh`,
+smoke-tests loading the bundled JAR on representative glibc 2.28+ distros, and
+tests Java and the Spring Boot starter across the platform/JDK matrix.
 
 `Cargo.lock` is tracked for reproducible builds.
 
@@ -160,6 +172,8 @@ CI runs on `develop`, `main`, and pull requests:
 - Java wrapper tests
 - Java integration tests
 - Spring Boot 3 starter tests and example on JDK 17 and 21
+- Cross-platform native builds and Java/starter tests on Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64 across JDK 11/17/21 (starter on 17/21)
+- Linux glibc baseline check (<= 2.28) and distro smoke tests (AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, Ubuntu 22.04/24.04)
 - Javadoc lint (`javadoc -Xdoclint:all`) when Java sources change
 
 Every behavior change should include tests and updated documentation/changelog
@@ -182,8 +196,7 @@ where relevant.
 
 ## Current Limitations / Open Work
 
-- Java JAR bundles only Linux x86-64; cross-platform native packaging is
-  planned.
+- Linux native libraries target glibc 2.28+ (built in `manylinux_2_28` containers); supported platform/JDK matrix is enforced by cross-platform CI.
 - Maven Central publishing metadata/signing is not finalized.
 - In-memory (byte/blob) conversion buffers the full input and output PDFs in memory; use the file-based API for very large documents.
 - Spring Boot starter supports Spring Boot 3.x / Java 17+ only; Spring Boot 2.x is not supported.

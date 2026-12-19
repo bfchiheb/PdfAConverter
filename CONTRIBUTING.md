@@ -45,10 +45,11 @@ Build and test the Java wrapper:
 
 ```bash
 cargo build --release -p pdfa-ffi
-mkdir -p bindings/java/src/main/resources/linux-x86-64
-cp target/release/libpdfa_ffi.so bindings/java/src/main/resources/linux-x86-64/
 (cd bindings/java && mvn test)
 ```
+
+Native binaries are not committed; Maven bundles the current platform's
+`target/release` output automatically.
 
 ## Coding Guidelines
 

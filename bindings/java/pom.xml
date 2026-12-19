@@ -27,6 +27,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jna.version>5.14.0</jna.version>
         <junit.version>5.10.2</junit.version>
+        <pdfa.native.platform>unsupported</pdfa.native.platform>
+        <pdfa.native.library>__unsupported__</pdfa.native.library>
+        <pdfa.native.bundle.dir>${project.build.directory}/native-resources</pdfa.native.bundle.dir>
     </properties>
 
     <dependencies>
@@ -45,6 +48,25 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Local builds: automatically bundle the current platform's native
+                 library built by `cargo build release -p pdfa-ffi`. -->
+            <resource>
+                <directory>${project.basedir}/../../target/release</directory>
+                <targetPath>${pdfa.native.platform}</targetPath>
+                <includes>
+                    <include>${pdfa.native.library}</include>
+                </includes>
+            </resource>
+            <!-- CI/release bundle: all platform libraries staged by the
+                 cross-platform workflow (override with -Dpdfa.native.bundle.dir). -->
+            <resource>
+                <directory>${pdfa.native.bundle.dir}</directory>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -53,4 +75,72 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>native-linux-x86-64</id>
+            <activation>
+                <os>
+                    <name>Linux</name>
+                    <arch>amd64</arch>
+                </os>
+            </activation>
+            <properties>
+                <pdfa.native.platform>linux-x86-64</pdfa.native.platform>
+                <pdfa.native.library>libpdfa_ffi.so</pdfa.native.library>
+            </properties>
+        </profile>
+        <profile>
+            <id>native-linux-aarch64</id>
+            <activation>
+                <os>
+                    <name>Linux</name>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <pdfa.native.platform>linux-aarch64</pdfa.native.platform>
+                <pdfa.native.library>libpdfa_ffi.so</pdfa.native.library>
+            </properties>
+        </profile>
+        <profile>
+            <id>native-darwin-x86-64</id>
+            <activation>
+                <os>
+                    <name>Mac OS X</name>
+                    <arch>x86_64</arch>
+                </os>
+            </activation>
+            <properties>
+                <pdfa.native.platform>darwin-x86-64</pdfa.native.platform>
+                <pdfa.native.library>libpdfa_ffi.dylib</pdfa.native.library>
+            </properties>
+        </profile>
+        <profile>
+            <id>native-darwin-aarch64</id>
+            <activation>
+                <os>
+                    <name>Mac OS X</name>
+                    <arch>aarch64</arch>
+                </os>
+            </activation>
+            <properties>
+                <pdfa.native.platform>darwin-aarch64</pdfa.native.platform>
+                <pdfa.native.library>libpdfa_ffi.dylib</pdfa.native.library>
+            </properties>
+        </profile>
+        <profile>
+            <id>native-win32-x86-64</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                    <arch>amd64</arch>
+                </os>
+            </activation>
+            <properties>
+                <pdfa.native.platform>win32-x86-64</pdfa.native.platform>
+                <pdfa.native.library>pdfa_ffi.dll</pdfa.native.library>
+            </properties>
+        </profile>
+    </profiles>
 </project>

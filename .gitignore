@@ -16,6 +16,11 @@
 target/
 dist/
 
+# Native JNA libraries are built locally/CI and bundled at package time
+bindings/java/src/main/resources/linux-*/
+bindings/java/src/main/resources/darwin-*/
+bindings/java/src/main/resources/win32-*/
+
 # JetBrains IDE
 .idea/
 
