@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- In-memory PDF blob conversion: `Converter::convert_bytes` in `pdfa-core`, `pdfa_converter_convert_bytes` in the C ABI, and `PdfAConverter.convert(byte[])` returning `BlobConversionResult` in Java, with private temporary-file staging and guaranteed cleanup.
+- Added `BlobConversionResult` Java type and `PdfABlobConversionResult` C ABI struct (`pdfa_converter_free_blob_result` releases output bytes and strings).
 - Rust workspace with `pdfa-core`, `pdfa-ghostscript`, `pdfa-ffi`, and `pdfa-cli` crates.
 - Backend-agnostic conversion API with PDF/A levels 1b, 1a, 2b, 2a, 2u, 3b, 3a, and 3u.
 - Ghostscript conversion backend producing PDF/A-1b, PDF/A-2b, and PDF/A-3b output with embedded ICC output intents.

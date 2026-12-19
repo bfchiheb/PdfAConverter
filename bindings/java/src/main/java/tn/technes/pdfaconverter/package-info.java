@@ -2,9 +2,9 @@
  * Java bindings for the PDF/A converter.
  *
  * <p>Use {@link tn.technes.pdfaconverter.PdfAConverter#builder()} to configure
- * and create a converter instance, then call {@code convert} or {@code info}.
- * Converters hold a native resource and should be closed with a
- * {@code try}-with-resources block.
+ * and create a converter instance, then call {@code convert} (with file paths
+ * or PDF bytes) or {@code info}. Converters hold a native resource and should
+ * be closed with a {@code try}-with-resources block.
  *
  * <h2>Error handling</h2>
  * <ul>

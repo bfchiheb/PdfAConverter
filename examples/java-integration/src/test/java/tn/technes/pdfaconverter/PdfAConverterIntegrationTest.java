@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -235,6 +236,44 @@ class PdfAConverterIntegrationTest {
             assertNotNull(second.outputPath());
             assertTrue(Files.size(output) > 0);
             assertEquals(6, converter.info(output).pages());
+        }
+    }
+
+    @Test
+    void convertPdfBytesWithoutCallerManagedFiles() throws Exception {
+        Path input = inputFixture("dev-example.pdf");
+        byte[] sourceBytes = Files.readAllBytes(input);
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+            .level(PdfALevel.PDFA_3B)
+            .title("Blob Document")
+            .author("Integration Test")
+            .build()) {
+
+            assertThrows(
+                PdfAException.class,
+                () -> converter.convert("not a pdf".getBytes(StandardCharsets.UTF_8)));
+
+            BlobConversionResult result = converter.convert(sourceBytes);
+            assertNotNull(result.warnings());
+            assertTrue(result.size() > 1000, "Converted PDF is suspiciously small");
+
+            byte[] converted = result.data();
+            assertEquals(result.size(), converted.length);
+            assertEquals('%', converted[0]);
+            assertEquals('P', converted[1]);
+            assertEquals('D', converted[2]);
+            assertEquals('F', converted[3]);
+
+            Path output = OUTPUT_DIR.resolve("dev-example-blob.pdf");
+            Files.write(output, converted);
+            assertTrue(Files.size(output) > 1000);
+
+            InfoResult info = converter.info(output);
+            assertEquals(6, info.pages());
+            assertEquals("Blob Document", info.title());
+            assertEquals("Integration Test", info.author());
+            assertEquals(PdfALevel.PDFA_3B, info.pdfALevel());
         }
     }
 

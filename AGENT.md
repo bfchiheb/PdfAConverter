@@ -41,11 +41,12 @@ pdfa/
 
 ### `pdfa-core`
 
-- Backend-agnostic public API.
+- Backend-agnostic public API, including file-based `convert` and in-memory `convert_bytes` (blob) conversion on the `Converter` trait.
+- `BlobConversionResult` (converted bytes + warnings); blob conversion stages input/output in a private temporary directory removed on success and failure.
 - `ConversionOptions` + builder (`level`, `embed_fonts`, `compress`,
   `color_profile`, `title`, `author`, `subject`, `creator`).
 - `PdfALevel` enum, `ConversionResult`, `PdfInfo`, and typed `PdfAError`.
-- `Converter` trait with `convert` and `info`.
+- `Converter` trait with `convert`, `convert_bytes`, and `info`.
 
 ### `pdfa-ghostscript`
 
@@ -65,6 +66,7 @@ pdfa/
   structs.
 - Null-pointer safety, validated level decoding, panic containment across
   `extern "C"`, and documented memory ownership.
+- Blob conversion via `pdfa_converter_convert_bytes` / `PdfABlobConversionResult`; output bytes are freed with `pdfa_converter_free_blob_result`.
 - Result structs must be zero-initialized by callers; string fields are freed
   with the matching `pdfa_converter_free_*` function.
 - C header lives at `crates/pdfa-ffi/include/pdfa_converter.h`.
@@ -82,9 +84,10 @@ pdfa/
 - Uses JNA and loads the bundled native library from classpath resources.
 - Builder API with `level`, `embedFonts`, `compress`, `colorProfile`, metadata,
   and `ghostscriptPath`.
-- `convert` and `info` throw `PdfAException` on failure; null arguments throw
+- `convert` (file paths or `byte[]` bytes) and `info` throw `PdfAException` on failure; null arguments throw
   `NullPointerException`; operations after `close()` throw
   `IllegalStateException`.
+- Blob conversion returns `BlobConversionResult` (`data()`, `size()`, `warnings()`); temporary files are library-owned and cleaned up automatically.
 - `close()` is idempotent and converter operations are synchronized.
 - Current JAR bundles a Linux x86-64 native library only.
 
@@ -160,7 +163,7 @@ where relevant.
 - Java JAR bundles only Linux x86-64; cross-platform native packaging is
   planned.
 - Maven Central publishing metadata/signing is not finalized.
-- PDF byte/blob conversion API is not implemented yet.
+- In-memory (byte/blob) conversion buffers the full input and output PDFs in memory; use the file-based API for very large documents.
 - A Spring Boot starter is planned as a final integration step.
 - Ghostscript backend supports conversion to PDF/A-1b, PDF/A-2b, and
   PDF/A-3b only.
