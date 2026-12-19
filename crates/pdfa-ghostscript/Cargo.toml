@@ -1,0 +1,20 @@
+[package]
+name = "pdfa-ghostscript"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+pdfa-core = { path = "../pdfa-core" }
+log.workspace = true
+tempfile.workspace = true
+lopdf.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "conversion"
+harness = false

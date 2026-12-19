@@ -3,15 +3,8 @@
 # Learn more about .gitignore:
 #     https://www.atlassian.com/git/tutorials/saving-changes/gitignore
 
-# Node artifact files
-node_modules/
-dist/
-
 # Compiled Java class files
 *.class
-
-# Compiled Python bytecode
-*.py[cod]
 
 # Log files
 *.log
@@ -22,6 +15,11 @@ dist/
 # Maven
 target/
 dist/
+
+# Native JNA libraries are built locally/CI and bundled at package time
+bindings/java/src/main/resources/linux-*/
+bindings/java/src/main/resources/darwin-*/
+bindings/java/src/main/resources/win32-*/
 
 # JetBrains IDE
 .idea/
@@ -48,3 +46,16 @@ Thumbs.db
 *.mov
 *.wmv
 
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+*.suo
+*.user
+*.sln
+*.swp
+*.dsw
+*.idx
+*.gmat
+*.gproj
+*.rcb

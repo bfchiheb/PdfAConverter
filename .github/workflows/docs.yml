@@ -1,0 +1,79 @@
+name: API Docs
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Javadoc
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+          cache-dependency-path: |
+            bindings/java/pom.xml
+            bindings/spring-boot-starter/pom.xml
+
+      - name: Install core library locally
+        run: mvn -B -q install -DskipTests -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
+        working-directory: bindings/java
+
+      - name: Generate Javadoc
+        shell: bash
+        run: |
+          (cd bindings/java && mvn -B -q javadoc:javadoc)
+          (cd bindings/spring-boot-starter && mvn -B -q javadoc:javadoc)
+          rm -rf site
+          mkdir -p site/java site/spring-boot-starter
+          cp -R bindings/java/target/reports/apidocs/. site/java/
+          cp -R bindings/spring-boot-starter/target/reports/apidocs/. site/spring-boot-starter/
+          cat > site/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <title>PDF/A Converter API Documentation</title>
+          </head>
+          <body>
+            <h1>PDF/A Converter API Documentation</h1>
+            <ul>
+              <li><a href="java/">Java library (pdfa-converter)</a></li>
+              <li><a href="spring-boot-starter/">Spring Boot 3 starter</a></li>
+            </ul>
+          </body>
+          </html>
+          EOF
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-22.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
