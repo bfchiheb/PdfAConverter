@@ -228,15 +228,20 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: mvn -B -Prelease deploy
 
+      - name: Stage Java release artifacts
+        shell: bash
+        run: |
+          mkdir -p dist/java
+          cp "bindings/java/target/pdfa-converter-${RELEASE_VERSION}.jar" dist/java/
+          cp "bindings/java/target/pdfa-converter-${RELEASE_VERSION}-sources.jar" dist/java/
+          cp "bindings/java/target/pdfa-converter-${RELEASE_VERSION}-javadoc.jar" dist/java/
+          cp "bindings/spring-boot-starter/target/pdfa-converter-spring-boot-starter-${RELEASE_VERSION}.jar" dist/java/
+
       - name: Upload Java release artifacts
         uses: actions/upload-artifact@v7
         with:
           name: pdfa-java-artifacts
-          path: |
-            bindings/java/target/pdfa-converter-${{ env.RELEASE_VERSION }}.jar
-            bindings/java/target/pdfa-converter-${{ env.RELEASE_VERSION }}-sources.jar
-            bindings/java/target/pdfa-converter-${{ env.RELEASE_VERSION }}-javadoc.jar
-            bindings/spring-boot-starter/target/pdfa-converter-spring-boot-starter-${{ env.RELEASE_VERSION }}.jar
+          path: dist/java/
           if-no-files-found: error
 
   github-release:
@@ -270,55 +275,21 @@ jobs:
 
       - name: Prepare release assets
         shell: bash
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          mkdir -p release/assets
-
-          for platform in linux-x86-64 linux-aarch64 darwin-x86-64 darwin-aarch64 win32-x86-64; do
-            dir="release/cli/pdfa-cli-${platform}"
-            if [[ "$platform" == "win32-x86-64" ]]; then
-              src="$(find "$dir" -type f -name 'pdfa.exe' | head -n 1)"
-              test -n "$src"
-              cp "$src" "release/assets/pdfa-${version}-${platform}.exe"
-            else
-              src="$(find "$dir" -type f -name 'pdfa' | head -n 1)"
-              test -n "$src"
-              cp "$src" "release/assets/pdfa-${version}-${platform}"
-              chmod +x "release/assets/pdfa-${version}-${platform}"
-            fi
-          done
-
-          for platform in linux-x86-64 linux-aarch64 darwin-x86-64 darwin-aarch64 win32-x86-64; do
-            dir="release/native/pdfa-native-${platform}"
-            case "$platform" in
-              linux-*) lib="libpdfa_ffi.so"; ext="so" ;;
-              darwin-*) lib="libpdfa_ffi.dylib"; ext="dylib" ;;
-              win32-*) lib="pdfa_ffi.dll"; ext="dll" ;;
-            esac
-            src="$(find "$dir" -type f -name "$lib" | head -n 1)"
-            test -n "$src"
-            cp "$src" "release/assets/pdfa_ffi-${version}-${platform}.${ext}"
-          done
-
-          cp "release/java/pdfa-converter-${version}.jar" "release/assets/"
-          cp "release/java/pdfa-converter-${version}-sources.jar" "release/assets/"
-          cp "release/java/pdfa-converter-${version}-javadoc.jar" "release/assets/"
-          cp "release/java/pdfa-converter-spring-boot-starter-${version}.jar" "release/assets/"
-
-          # Smoke test that the Linux x86-64 CLI artifact actually runs.
-          "release/assets/pdfa-${version}-linux-x86-64" --version
-
-          (cd release/assets && sha256sum * > SHA256SUMS)
-          ls -lh release/assets
+        run: bash scripts/prepare-github-release-assets.sh "${GITHUB_REF_NAME#v}" release
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create "${GITHUB_REF_NAME}" release/assets/* \
-            --title "PDF/A Converter ${GITHUB_REF_NAME}" \
-            --generate-notes
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/assets/* --clobber
+          else
+            gh release create "$tag" release/assets/* \
+              --title "PDF/A Converter ${tag}" \
+              --generate-notes
+          fi
 
   verify-consumption:
     name: Verify Maven Central consumption

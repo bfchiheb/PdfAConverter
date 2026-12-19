@@ -56,6 +56,21 @@ Java library and Spring Boot starter to GitHub Pages. Enable **Settings → Page
 → Build and deployment → GitHub Actions** in the repository before the first
 release.
 
+## Recovering GitHub Release creation
+
+If Maven Central publication and consumption verification succeeded but the
+GitHub Release asset step failed, **do not re-run the publish job** — released
+Maven Central versions are immutable. After the workflow fix is on the default
+branch, run **Actions → Recover GitHub Release → Run workflow** with:
+
+- `tag`: the existing release tag, for example `v0.1.0`
+- `source_run_id`: the ID of the original `Release` workflow run containing the
+  native, CLI, and Java artifacts
+
+The recovery workflow downloads those artifacts, assembles the assets with
+`scripts/prepare-github-release-assets.sh`, and creates or updates the GitHub
+Release without touching Maven Central.
+
 ## Published artifacts
 
 Each Maven module publishes:

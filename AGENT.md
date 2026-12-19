@@ -132,6 +132,10 @@ pdfa/
   verifies clean-project consumption of both artifacts from Maven Central.
 - `.github/workflows/docs.yml` builds Javadoc for both Java modules and deploys
   it to GitHub Pages.
+- `.github/workflows/recover-github-release.yml` (`workflow_dispatch`) rebuilds
+  GitHub Release assets from an existing Release run's artifacts without
+  republishing to Maven Central; `scripts/prepare-github-release-assets.sh`
+  assembles/checksums assets and works with nested artifact layouts.
 - Required secrets and the release checklist are documented in `RELEASING.md`.
 
 ## Dependencies and Licensing

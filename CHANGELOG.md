@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Release workflow now stages Java artifacts into a flat directory and locates downloaded artifacts recursively when assembling GitHub Release assets.
+- Added `Recover GitHub Release` workflow (`recover-github-release.yml`) to create a missing GitHub Release from an existing release run's artifacts without republishing to Maven Central.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
