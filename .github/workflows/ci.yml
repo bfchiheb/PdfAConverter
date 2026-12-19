@@ -71,6 +71,10 @@ jobs:
         run: mvn -B install
         working-directory: bindings/java
 
+      - name: Run Java example
+        run: mvn -B -q compile exec:java -Dexec.args="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/example-output.pdf 2b"
+        working-directory: examples/java-basic
+
       - name: Run Java integration tests
         run: mvn -B test
         working-directory: examples/java-integration
