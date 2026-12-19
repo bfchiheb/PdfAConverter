@@ -31,9 +31,12 @@ pdfa/
 │   ├── pdfa-ffi/           # C ABI, header, native library
 │   └── pdfa-cli/           # `pdfa` command-line tool
 ├── bindings/
-│   └── java/               # JNA-based Java wrapper
+│   ├── java/               # JNA-based Java wrapper
+│   └── spring-boot-starter/ # Optional Spring Boot 3 auto-configuration (Java 17+)
 ├── examples/
-│   └── java-integration/   # Java integration tests
+│   ├── java-integration/   # Java integration tests
+│   ├── java-basic/         # Runnable Java example
+│   └── spring-boot-basic/  # Runnable Spring Boot starter example
 └── .github/workflows/      # CI
 ```
 
@@ -91,6 +94,24 @@ pdfa/
 - `close()` is idempotent and converter operations are synchronized.
 - Current JAR bundles a Linux x86-64 native library only.
 
+### Spring Boot 3 starter
+
+- Optional module `bindings/spring-boot-starter` with artifactId
+  `pdfa-converter-spring-boot-starter`; targets Spring Boot 3.x and Java 17+
+  while the core Java library remains Java 11+.
+- `PdfAProperties` (`@ConfigurationProperties(prefix = "pdfaconverter")`) supports
+  relaxed binding for level (`1b`/`2b`/`3b`), embed-fonts, compress,
+  color-profile, metadata, and ghostscript-path.
+- `PdfAConverterAutoConfiguration` (`@AutoConfiguration`,
+  `@EnableConfigurationProperties`, `@ConditionalOnMissingBean`) registers a
+  singleton `PdfAConverter` bean and is listed in
+  `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
+- Spring invokes inferred `close()` when the application context shuts down.
+- `ApplicationContextRunner` tests cover defaults, binding/aliases, relaxed
+  env binding, unsupported-level failure, bean backoff, lifecycle, and
+  conversion; configuration metadata processor generates property metadata.
+- Runnable example in `examples/spring-boot-basic` with `application.properties`.
+
 ## Dependencies and Licensing
 
 - Project license: MIT (see `LICENSE`).
@@ -138,6 +159,7 @@ CI runs on `develop`, `main`, and pull requests:
 - Rust unit and integration tests
 - Java wrapper tests
 - Java integration tests
+- Spring Boot 3 starter tests and example on JDK 17 and 21
 - Javadoc lint (`javadoc -Xdoclint:all`) when Java sources change
 
 Every behavior change should include tests and updated documentation/changelog
@@ -164,7 +186,7 @@ where relevant.
   planned.
 - Maven Central publishing metadata/signing is not finalized.
 - In-memory (byte/blob) conversion buffers the full input and output PDFs in memory; use the file-based API for very large documents.
-- A Spring Boot starter is planned as a final integration step.
+- Spring Boot starter supports Spring Boot 3.x / Java 17+ only; Spring Boot 2.x is not supported.
 - Ghostscript backend supports conversion to PDF/A-1b, PDF/A-2b, and
   PDF/A-3b only.
 

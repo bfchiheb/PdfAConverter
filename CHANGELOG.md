@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added optional Spring Boot 3 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` configuration properties, relaxed/environment binding, auto-configured `PdfAConverter` bean, configuration metadata, `ApplicationContextRunner` tests, and runnable example (`examples/spring-boot-basic`).
+- Added Spring Boot 3 starter CI job covering JDK 17 and 21.
 - In-memory PDF blob conversion: `Converter::convert_bytes` in `pdfa-core`, `pdfa_converter_convert_bytes` in the C ABI, and `PdfAConverter.convert(byte[])` returning `BlobConversionResult` in Java, with private temporary-file staging and guaranteed cleanup.
 - Added `BlobConversionResult` Java type and `PdfABlobConversionResult` C ABI struct (`pdfa_converter_free_blob_result` releases output bytes and strings).
 - Rust workspace with `pdfa-core`, `pdfa-ghostscript`, `pdfa-ffi`, and `pdfa-cli` crates.
