@@ -37,6 +37,7 @@ pdfa/
 │   ├── java-integration/   # Java integration tests
 │   ├── java-basic/         # Runnable Java example
 │   └── spring-boot-basic/  # Runnable Spring Boot starter example
+├── RELEASING.md            # Release checklist and Maven Central secrets
 ├── scripts/
 │   ├── check-glibc-baseline.sh # Linux native glibc floor check (2.28)
 │   └── check-native-load.py    # Native library load smoke test
@@ -119,6 +120,17 @@ pdfa/
   conversion; configuration metadata processor generates property metadata.
 - Runnable example in `examples/spring-boot-basic` with `application.properties`.
 
+### Release engineering
+
+- Both Java modules publish Maven Central metadata: SCM, developers, issue
+  management, sources JAR, Javadoc JAR, GPG signatures, and the Sonatype
+  Central Publishing plugin in the opt-in `release` Maven profile.
+- `.github/workflows/release.yml` is tag-driven (`v*`): builds all five native
+  libraries (Linux glibc <= 2.28), sets POM versions from the tag, publishes
+  `pdfa-converter` then `pdfa-converter-spring-boot-starter`, and verifies
+  clean-project consumption of both artifacts from Maven Central.
+- Required secrets and the release checklist are documented in `RELEASING.md`.
+
 ## Dependencies and Licensing
 
 - Project license: MIT (see `LICENSE`).
@@ -174,6 +186,7 @@ CI runs on `develop`, `main`, and pull requests:
 - Spring Boot 3 starter tests and example on JDK 17 and 21
 - Cross-platform native builds and Java/starter tests on Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64 across JDK 11/17/21 (starter on 17/21)
 - Linux glibc baseline check (<= 2.28) and distro smoke tests (AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, Ubuntu 22.04/24.04)
+- Tag-driven Maven Central release workflow with signed artifacts and clean-project consumption verification
 - Javadoc lint (`javadoc -Xdoclint:all`) when Java sources change
 
 Every behavior change should include tests and updated documentation/changelog
@@ -197,7 +210,7 @@ where relevant.
 ## Current Limitations / Open Work
 
 - Linux native libraries target glibc 2.28+ (built in `manylinux_2_28` containers); supported platform/JDK matrix is enforced by cross-platform CI.
-- Maven Central publishing metadata/signing is not finalized.
+- Maven Central publishing is configured but has not been executed yet; `tn.technes` namespace ownership and repository release secrets (GPG key, Central Portal token) must be confirmed before tagging the first release.
 - In-memory (byte/blob) conversion buffers the full input and output PDFs in memory; use the file-based API for very large documents.
 - Spring Boot starter supports Spring Boot 3.x / Java 17+ only; Spring Boot 2.x is not supported.
 - Ghostscript backend supports conversion to PDF/A-1b, PDF/A-2b, and

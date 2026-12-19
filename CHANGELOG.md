@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Maven Central release engineering: SCM/developer/issue metadata, sources JARs, Javadoc JARs (with doclint), GPG signing, and the Sonatype Central Publishing plugin in an opt-in `release` profile for `pdfa-converter` and `pdfa-converter-spring-boot-starter`.
+- Tag-driven `Release` GitHub Actions workflow (`v*`) that builds all five native libraries, publishes both Maven Central artifacts, waits for Central synchronization, and verifies clean-project consumption with isolated Maven repositories.
+- Added `RELEASING.md` documenting required secrets, namespace confirmation, and release steps.
 - Cross-platform native packaging: CI builds `pdfa-ffi` for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64, tests the Java wrapper on JDK 11/17/21 and the Spring Boot starter on JDK 17/21 per platform, and assembles an all-platform Java JAR artifact.
 - Maven profiles automatically bundle the current platform's `target/release` native library; `scripts/check-glibc-baseline.sh` enforces the Linux glibc 2.28 baseline, and `scripts/check-native-load.py` smoke-tests loading across representative Linux distributions in CI.
 - Added optional Spring Boot 3 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` configuration properties, relaxed/environment binding, auto-configured `PdfAConverter` bean, configuration metadata, `ApplicationContextRunner` tests, and runnable example (`examples/spring-boot-basic`).

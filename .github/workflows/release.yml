@@ -1,0 +1,275 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  native:
+    name: Native ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux-x86-64
+            library: libpdfa_ffi.so
+            glibc_container: quay.io/pypa/manylinux_2_28_x86_64
+          - os: ubuntu-22.04-arm
+            platform: linux-aarch64
+            library: libpdfa_ffi.so
+            glibc_container: quay.io/pypa/manylinux_2_28_aarch64
+          - os: macos-15-intel
+            platform: darwin-x86-64
+            library: libpdfa_ffi.dylib
+          - os: macos-15
+            platform: darwin-aarch64
+            library: libpdfa_ffi.dylib
+          - os: windows-2022
+            platform: win32-x86-64
+            library: pdfa_ffi.dll
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ !startsWith(matrix.platform, 'linux') }}
+
+      - name: Build native library (macOS / Windows)
+        if: ${{ !startsWith(matrix.platform, 'linux') }}
+        run: cargo build --release --locked -p pdfa-ffi
+
+      - name: Build native library (Linux manylinux_2_28)
+        if: ${{ startsWith(matrix.platform, 'linux') }}
+        shell: bash
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            "${{ matrix.glibc_container }}" \
+            bash -lc '
+              set -euo pipefail
+              if ! command -v curl >/dev/null 2>&1; then
+                echo "curl is required inside the manylinux container" >&2
+                exit 1
+              fi
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
+                | sh -s -- -y --profile minimal --default-toolchain stable
+              source "$HOME/.cargo/env"
+              cargo build --release --locked -p pdfa-ffi
+            '
+
+      - name: Verify Linux glibc baseline
+        if: startsWith(matrix.platform, 'linux')
+        shell: bash
+        run: bash scripts/check-glibc-baseline.sh "target/release/${{ matrix.library }}" 2.28
+
+      - name: Stage native library
+        shell: bash
+        run: |
+          mkdir -p "dist/native/${{ matrix.platform }}"
+          cp "target/release/${{ matrix.library }}" "dist/native/${{ matrix.platform }}/${{ matrix.library }}"
+
+      - name: Upload native library
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdfa-native-${{ matrix.platform }}
+          path: dist/native/${{ matrix.platform }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish to Maven Central
+    needs: native
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+          cache-dependency-path: |
+            bindings/java/pom.xml
+            bindings/spring-boot-starter/pom.xml
+
+      - name: Download native libraries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: pdfa-native-*
+          path: downloads
+          merge-multiple: false
+
+      - name: Stage all native resources
+        shell: bash
+        run: |
+          mkdir -p bindings/java/target/native-resources
+          shopt -s nullglob
+          found=0
+          for dir in downloads/pdfa-native-*; do
+            platform="${dir##*/pdfa-native-}"
+            mkdir -p "bindings/java/target/native-resources/$platform"
+            while IFS= read -r -d '' file; do
+              cp "$file" "bindings/java/target/native-resources/$platform/"
+              found=$((found + 1))
+            done < <(find "$dir" -type f -print0)
+          done
+          if [[ "$found" -ne 5 ]]; then
+            echo "Expected 5 native artifacts, found $found" >&2
+            find downloads -type f -print >&2 || true
+            exit 1
+          fi
+          for entry in \
+            linux-x86-64/libpdfa_ffi.so \
+            linux-aarch64/libpdfa_ffi.so \
+            darwin-x86-64/libpdfa_ffi.dylib \
+            darwin-aarch64/libpdfa_ffi.dylib \
+            win32-x86-64/pdfa_ffi.dll; do
+            test -f "bindings/java/target/native-resources/$entry"
+          done
+          find bindings/java/target/native-resources -type f | sort
+
+      - name: Validate tag and set release version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Release tag must look like v1.2.3, got: $tag" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          (cd bindings/java && mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
+            -DnewVersion="$version" -DgenerateBackupPoms=false)
+          (cd bindings/spring-boot-starter && \
+            mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
+              -DnewVersion="$version" -DgenerateBackupPoms=false && \
+            mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set-property \
+              -Dproperty=pdfa-converter.version -DnewVersion="$version" \
+              -DgenerateBackupPoms=false)
+
+      - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "Missing GPG_PRIVATE_KEY repository secret" >&2
+            exit 1
+          fi
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          gpg --list-secret-keys --keyid-format LONG
+
+      - name: Configure Maven Central credentials
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -z "$MAVEN_CENTRAL_USERNAME" ] || [ -z "$MAVEN_CENTRAL_PASSWORD" ]; then
+            echo "Missing MAVEN_CENTRAL_USERNAME or MAVEN_CENTRAL_PASSWORD repository secret" >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import xml.sax.saxutils as xml
+
+          settings = pathlib.Path.home() / ".m2" / "settings.xml"
+          settings.parent.mkdir(parents=True, exist_ok=True)
+          username = xml.escape(os.environ["MAVEN_CENTRAL_USERNAME"])
+          password = xml.escape(os.environ["MAVEN_CENTRAL_PASSWORD"])
+          settings.write_text(
+              "<settings>\n"
+              "  <servers>\n"
+              "    <server>\n"
+              "      <id>central</id>\n"
+              f"      <username>{username}</username>\n"
+              f"      <password>{password}</password>\n"
+              "    </server>\n"
+              "  </servers>\n"
+              "</settings>\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Publish pdfa-converter
+        working-directory: bindings/java
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: mvn -B -Prelease deploy
+
+      - name: Publish pdfa-converter-spring-boot-starter
+        working-directory: bindings/spring-boot-starter
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: mvn -B -Prelease deploy
+
+  verify-consumption:
+    name: Verify Maven Central consumption
+    needs: publish
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+          cache-dependency-path: |
+            examples/java-basic/pom.xml
+            examples/spring-boot-basic/pom.xml
+
+      - name: Install Ghostscript
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+
+      - name: Wait for Maven Central synchronization
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          core_url="https://repo1.maven.org/maven2/tn/technes/pdfa-converter/${version}/pdfa-converter-${version}.jar"
+          starter_url="https://repo1.maven.org/maven2/tn/technes/pdfa-converter-spring-boot-starter/${version}/pdfa-converter-spring-boot-starter-${version}.jar"
+          for attempt in $(seq 1 90); do
+            if curl -fsI "$core_url" >/dev/null && curl -fsI "$starter_url" >/dev/null; then
+              echo "Release artifacts are available on Maven Central"
+              exit 0
+            fi
+            echo "Waiting for Maven Central synchronization ($attempt/90)..."
+            sleep 30
+          done
+          echo "Timed out waiting for artifacts on Maven Central" >&2
+          exit 1
+
+      - name: Verify plain Java consumer from Maven Central
+        working-directory: examples/java-basic
+        run: >-
+          mvn -B -q -U compile exec:java
+          -Dmaven.repo.local="$RUNNER_TEMP/m2-java"
+          -Dpdfa-converter.version="${GITHUB_REF_NAME#v}"
+          "-Dexec.args=../java-integration/src/test/resources/complex-test.pdf ${{ runner.temp }}/central-java-output.pdf 2b"
+
+      - name: Verify Spring Boot consumer from Maven Central
+        working-directory: examples/spring-boot-basic
+        run: >-
+          mvn -B -q -U spring-boot:run
+          -Dmaven.repo.local="$RUNNER_TEMP/m2-spring"
+          -Dpdfa-converter.version="${GITHUB_REF_NAME#v}"
+          "-Dspring-boot.run.arguments=../java-integration/src/test/resources/complex-test.pdf ${{ runner.temp }}/central-spring-output.pdf"
+
+      - name: Verify converted output files
+        shell: bash
+        run: |
+          test -s "$RUNNER_TEMP/central-java-output.pdf"
+          test -s "$RUNNER_TEMP/central-spring-output.pdf"
+          ls -lh "$RUNNER_TEMP/central-java-output.pdf" "$RUNNER_TEMP/central-spring-output.pdf"

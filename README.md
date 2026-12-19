@@ -257,6 +257,10 @@ cargo run --package pdfa-cli -- info -i output.pdf
 creation date, encryption status, detected PDF/A level, and format.
 CLI usage errors exit with code `2`; runtime failures exit with code `1`.
 
+## Releasing
+
+Releases are tag-driven through `.github/workflows/release.yml`: pushing a `v*` tag builds all native libraries, signs and publishes `pdfa-converter` and `pdfa-converter-spring-boot-starter` to Maven Central, and verifies clean-project consumption. See [`RELEASING.md`](RELEASING.md) for prerequisites, required repository secrets, and the release checklist.
+
 ## Repository Layout
 
 ```text
@@ -276,7 +280,8 @@ CLI usage errors exit with code `2`; runtime failures exit with code `1`.
 │   ├── java-basic/              # Runnable Java conversion example
 │   ├── java-integration/        # Java integration test project
 │   └── spring-boot-basic/       # Runnable Spring Boot 3 starter example
-└── .github/workflows/           # CI and cross-platform packaging workflows
+├── RELEASING.md                 # Maven Central release process and secrets
+└── .github/workflows/           # CI, cross-platform packaging, and release workflows
 ```
 
 ## Contributing
