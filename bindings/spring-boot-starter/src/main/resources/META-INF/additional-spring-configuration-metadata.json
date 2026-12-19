@@ -1,0 +1,21 @@
+{
+  "hints": [
+    {
+      "name": "pdfaconverter.level",
+      "values": [
+        {
+          "value": "1b",
+          "description": "PDF/A-1b (basic conformance, level 1)."
+        },
+        {
+          "value": "2b",
+          "description": "PDF/A-2b (basic conformance, level 2)."
+        },
+        {
+          "value": "3b",
+          "description": "PDF/A-3b (basic conformance, level 3)."
+        }
+      ]
+    }
+  ]
+}

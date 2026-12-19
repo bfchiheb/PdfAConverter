@@ -14,12 +14,14 @@ A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-li
 - Command-line tool (`pdfa`) with `convert` and `info` commands.
 - Stable C ABI (`pdfa-ffi`) for native integration.
 - Java 11+ wrapper using JNA with a builder-style API.
+- Optional Spring Boot 3 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` properties, auto-configuration, and converter lifecycle management (Java 17+).
 
 ## Project Status and Known Limitations
 
 This is an early-stage project. Before relying on it in production, review these current limitations:
 
-- **Maven Central:** not published yet. Build and install the Java library locally for now.
+- **Maven Central:** not published yet (core library and Spring Boot starter). Build and install artifacts locally for now.
+- **Spring Boot starter:** targets Spring Boot 3.x and requires Java 17+. The core Java library remains Java 11 compatible.
 - **Java native library:** the JAR currently bundles a Linux x86-64 native library only. Other platforms must provide `libpdfa_ffi` on `java.library.path`.
 - **Ghostscript dependency:** Ghostscript (`gs`) must be installed and available on `PATH`, or supplied explicitly (Rust: `with_ghostscript_path`, CLI: `--ghostscript-path`, Java: `PdfAConverter.Builder.ghostscriptPath(Path)`). An ICC profile is required for the PDF/A output intent; an sRGB profile is auto-detected from standard Ghostscript/system locations, or configured via `color_profile`.
 - **Supported conversion levels:** PDF/A-1b, PDF/A-2b, and PDF/A-3b. Ghostscript cannot produce accessible (a) or Unicode (u) conformance levels; requesting other levels is rejected with a clear error.
@@ -31,7 +33,8 @@ This is an early-stage project. Before relying on it in production, review these
 
 - **Rust:** 1.70 or newer (install via [rustup](https://rustup.rs/)).
 - **Ghostscript:** required for conversion. Tested with Ghostscript 10.x, including its ICC profiles.
-- **Java (for the Java library):** JDK 11 or newer and Maven 3.8+.
+- **Java (core library):** JDK 11 or newer and Maven 3.8+.
+- **Java (Spring Boot starter):** JDK 17 or newer and Spring Boot 3.x with Maven 3.8+.
 
 ## Third-Party Dependencies and Licensing
 
@@ -88,6 +91,24 @@ Run the standalone Java example (set `GS_PATH` if Ghostscript is not on `PATH`):
 cd examples/java-basic
 mvn -q compile exec:java \
   -Dexec.args="../java-integration/src/test/resources/complex-test.pdf /tmp/converted.pdf 2b"
+```
+
+### Spring Boot 3 starter
+
+With the core library installed locally, build and install the starter (requires JDK 17+):
+
+```bash
+cd bindings/spring-boot-starter
+mvn test
+mvn install
+```
+
+Run the Spring Boot example:
+
+```bash
+cd examples/spring-boot-basic
+mvn -q spring-boot:run \
+  -Dspring-boot.run.arguments="../java-integration/src/test/resources/complex-test.pdf /tmp/converted.pdf"
 ```
 
 ## Usage
@@ -154,6 +175,48 @@ The same capability is available from Rust as `Converter::convert_bytes(&[u8])` 
 - Null arguments throw `NullPointerException`; operations after `close()` throw `IllegalStateException`.
 - `close()` is idempotent. Converter instances are thread-safe, with operations serialized per instance.
 
+### Spring Boot 3
+
+The optional starter auto-configures a `PdfAConverter` bean from `pdfaconverter.*` properties and calls its `close()` method when the application context shuts down. It requires Java 17+ and Spring Boot 3.x.
+
+```xml
+<dependency>
+    <groupId>tn.technes</groupId>
+    <artifactId>pdfa-converter-spring-boot-starter</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+</dependency>
+```
+
+```properties
+# src/main/resources/application.properties
+pdfaconverter.level=2b
+pdfaconverter.embed-fonts=true
+pdfaconverter.compress=true
+pdfaconverter.ghostscript-path=/usr/bin/gs
+pdfaconverter.title=Annual Report
+pdfaconverter.author=Example Corp
+pdfaconverter.subject=Archive
+pdfaconverter.creator=Report Generator
+# pdfaconverter.color-profile=/usr/share/ghostscript/iccprofiles/srgb.icc
+```
+
+```java
+@Service
+public class DocumentService {
+    private final PdfAConverter converter;
+
+    public DocumentService(PdfAConverter converter) {
+        this.converter = converter;
+    }
+
+    public byte[] convert(byte[] input) {
+        return converter.convert(input).data();
+    }
+}
+```
+
+All properties support relaxed binding and environment variables such as `PDFACONVERTER_LEVEL` and `PDFACONVERTER_GHOSTSCRIPT_PATH`. Defining your own `PdfAConverter` bean disables auto-configuration. See [`bindings/spring-boot-starter/README.md`](bindings/spring-boot-starter/README.md) for the full property list.
+
 ### Command line
 
 Supported conversion levels are `1b`, `2b`, and `3b`.
@@ -190,11 +253,13 @@ CLI usage errors exit with code `2`; runtime failures exit with code `1`.
 │   ├── pdfa-ffi/          # C ABI, C header, and native library
 │   └── pdfa-cli/          # Command-line interface
 ├── bindings/
-│   └── java/              # JNA-based Java wrapper
+│   ├── java/                    # JNA-based Java wrapper
+│   └── spring-boot-starter/     # Optional Spring Boot 3 auto-configuration
 ├── examples/
-│   ├── java-basic/        # Runnable Java conversion example
-│   └── java-integration/  # Java integration test project
-└── .github/workflows/     # CI workflows
+│   ├── java-basic/              # Runnable Java conversion example
+│   ├── java-integration/        # Java integration test project
+│   └── spring-boot-basic/       # Runnable Spring Boot 3 starter example
+└── .github/workflows/           # CI workflows
 ```
 
 ## Contributing
