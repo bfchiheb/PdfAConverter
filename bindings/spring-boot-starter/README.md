@@ -6,7 +6,7 @@ Spring Boot 3 auto-configuration for the `pdfa-converter` Java library.
 
 - Java 17 or newer (Spring Boot 3 requirement)
 - Spring Boot 3.x
-- The core `pdfa-converter` library (`0.1.0-SNAPSHOT`)
+- The core `pdfa-converter` library (`0.1.0`)
 - Ghostscript installed on `PATH` or configured with `pdfaconverter.ghostscript-path`
 - Native libraries bundled by the core JAR for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64
 
@@ -19,7 +19,7 @@ This starter targets Spring Boot 3 applications.
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
