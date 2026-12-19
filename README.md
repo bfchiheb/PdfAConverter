@@ -81,6 +81,14 @@ cd examples/java-integration
 mvn test
 ```
 
+Run the standalone Java example (set `GS_PATH` if Ghostscript is not on `PATH`):
+
+```bash
+cd examples/java-basic
+mvn -q compile exec:java \
+  -Dexec.args="../java-integration/src/test/resources/complex-test.pdf /tmp/converted.pdf 2b"
+```
+
 ## Usage
 
 ### Java
@@ -142,6 +150,7 @@ cargo run --package pdfa-cli -- info -i input.pdf
 ├── bindings/
 │   └── java/              # JNA-based Java wrapper
 ├── examples/
+│   ├── java-basic/        # Runnable Java conversion example
 │   └── java-integration/  # Java integration test project
 └── .github/workflows/     # CI workflows
 ```
