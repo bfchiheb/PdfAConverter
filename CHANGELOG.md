@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Bumped development artifacts and examples to `0.2.0-SNAPSHOT` after the `0.1.0` release.
+
 ### Fixed
 
 - Release workflow now stages Java artifacts into a flat directory and locates downloaded artifacts recursively when assembling GitHub Release assets.

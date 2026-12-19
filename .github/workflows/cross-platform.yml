@@ -133,11 +133,21 @@ jobs:
         run: mvn -B package -DskipTests
         working-directory: bindings/java
 
+      - name: Stage all-platform JAR
+        shell: bash
+        working-directory: bindings/java
+        run: |
+          mkdir -p target/all-platforms
+          jar_file="$(find target -maxdepth 1 -type f -name 'pdfa-converter-*.jar' \
+            ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)"
+          test -n "$jar_file"
+          cp "$jar_file" target/all-platforms/pdfa-converter-all-platforms.jar
+
       - name: Verify bundled native libraries
         shell: bash
         working-directory: bindings/java
         run: |
-          jar tf target/pdfa-converter-0.1.0-SNAPSHOT.jar | sort > /tmp/jar-entries.txt
+          jar tf target/all-platforms/pdfa-converter-all-platforms.jar | sort > /tmp/jar-entries.txt
           for entry in \
             linux-x86-64/libpdfa_ffi.so \
             linux-aarch64/libpdfa_ffi.so \
@@ -156,7 +166,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: pdfa-converter-all-platforms-jar
-          path: bindings/java/target/pdfa-converter-0.1.0-SNAPSHOT.jar
+          path: bindings/java/target/all-platforms/pdfa-converter-all-platforms.jar
           if-no-files-found: error
 
   linux-glibc-smoke:
@@ -196,7 +206,7 @@ jobs:
           mkdir -p dist/extracted
           python3 - <<'PY'
           import zipfile
-          with zipfile.ZipFile("dist/pdfa-converter-0.1.0-SNAPSHOT.jar") as jar:
+          with zipfile.ZipFile("dist/pdfa-converter-all-platforms.jar") as jar:
               jar.extract("linux-x86-64/libpdfa_ffi.so", "dist/extracted")
           PY
           test -f dist/extracted/linux-x86-64/libpdfa_ffi.so
