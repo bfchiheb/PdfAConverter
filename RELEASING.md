@@ -38,7 +38,7 @@ Central.
 4. Watch the `Release` workflow:
    - **native:** builds Linux x86-64/ARM64 in `manylinux_2_28` containers (glibc
      <= 2.28), macOS Intel/Apple Silicon, and Windows x86-64; uploads all five
-     JNA libraries.
+     JNA libraries and CLI binaries.
    - **publish:** stages the native libraries into `pdfa-converter`, imports the
      GPG key, configures Central Portal credentials in `~/.m2/settings.xml`,
      updates POM versions to the tag, and publishes `pdfa-converter` followed by
@@ -47,16 +47,32 @@ Central.
      then builds and runs `examples/java-basic` and `examples/spring-boot-basic`
      with fresh empty local Maven repositories to confirm clean-project
      consumption of the published artifacts.
+   - **github-release:** attaches the five CLI binaries, five native FFI
+     libraries, Java JAR artifacts, and `SHA256SUMS` to a GitHub Release for the
+     tag.
+
+The separate `.github/workflows/docs.yml` workflow publishes Javadoc for the
+Java library and Spring Boot starter to GitHub Pages. Enable **Settings → Pages
+→ Build and deployment → GitHub Actions** in the repository before the first
+release.
 
 ## Published artifacts
 
-Each module publishes:
+Each Maven module publishes:
 
 - the main JAR (including all five native libraries for `pdfa-converter`)
 - `-sources.jar`
 - `-javadoc.jar`
 - the POM
 - GPG `.asc` signatures and Central Portal checksums
+
+Each `v*` tag also creates a GitHub Release containing:
+
+- CLI executables for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64
+- native FFI libraries for the same platforms
+- `pdfa-converter` JAR, sources JAR, and Javadoc JAR
+- `pdfa-converter-spring-boot-starter` JAR
+- `SHA256SUMS` for all release assets
 
 ## Local release dry run
 

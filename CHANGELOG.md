@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-19
+
 ### Added
 
+- GitHub Release assets for every `v*` tag: CLI binaries and native FFI libraries for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64, plus Java artifacts and `SHA256SUMS`.
+- GitHub Pages API documentation workflow publishing Javadoc for the Java library and Spring Boot starter.
 - Maven Central release engineering: SCM/developer/issue metadata, sources JARs, Javadoc JARs (with doclint), GPG signing, and the Sonatype Central Publishing plugin in an opt-in `release` profile for `pdfa-converter` and `pdfa-converter-spring-boot-starter`.
 - Tag-driven `Release` GitHub Actions workflow (`v*`) that builds all five native libraries, publishes both Maven Central artifacts, waits for Central synchronization, and verifies clean-project consumption with isolated Maven repositories.
 - Added `RELEASING.md` documenting required secrets, namespace confirmation, and release steps.
@@ -54,4 +58,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Java integration tests now verify metadata output, custom Ghostscript path handling, and failure/reuse behavior.
 - Added end-to-end CLI tests for conversion with metadata, Ghostscript path, info output, and exit codes; refactored CLI argument plumbing.
 
-[Unreleased]: https://github.com/bfchiheb/PdfAConverter/commits/develop
+[Unreleased]: https://github.com/bfchiheb/PdfAConverter/compare/v0.1.0...develop
+[0.1.0]: https://github.com/bfchiheb/PdfAConverter/releases/tag/v0.1.0

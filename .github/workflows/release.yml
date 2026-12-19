@@ -22,31 +22,36 @@ jobs:
           - os: ubuntu-22.04
             platform: linux-x86-64
             library: libpdfa_ffi.so
+            cli_binary: pdfa
             glibc_container: quay.io/pypa/manylinux_2_28_x86_64
           - os: ubuntu-22.04-arm
             platform: linux-aarch64
             library: libpdfa_ffi.so
+            cli_binary: pdfa
             glibc_container: quay.io/pypa/manylinux_2_28_aarch64
           - os: macos-15-intel
             platform: darwin-x86-64
             library: libpdfa_ffi.dylib
+            cli_binary: pdfa
           - os: macos-15
             platform: darwin-aarch64
             library: libpdfa_ffi.dylib
+            cli_binary: pdfa
           - os: windows-2022
             platform: win32-x86-64
             library: pdfa_ffi.dll
+            cli_binary: pdfa.exe
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         if: ${{ !startsWith(matrix.platform, 'linux') }}
 
-      - name: Build native library (macOS / Windows)
+      - name: Build native library and CLI (macOS / Windows)
         if: ${{ !startsWith(matrix.platform, 'linux') }}
-        run: cargo build --release --locked -p pdfa-ffi
+        run: cargo build --release --locked -p pdfa-ffi -p pdfa-cli
 
-      - name: Build native library (Linux manylinux_2_28)
+      - name: Build native library and CLI (Linux manylinux_2_28)
         if: ${{ startsWith(matrix.platform, 'linux') }}
         shell: bash
         run: |
@@ -65,25 +70,35 @@ jobs:
               curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
                 | sh -s -- -y --profile minimal --default-toolchain stable
               source "$HOME/.cargo/env"
-              cargo build --release --locked -p pdfa-ffi
+              cargo build --release --locked -p pdfa-ffi -p pdfa-cli
             '
 
       - name: Verify Linux glibc baseline
         if: startsWith(matrix.platform, 'linux')
         shell: bash
-        run: bash scripts/check-glibc-baseline.sh "target/release/${{ matrix.library }}" 2.28
+        run: |
+          bash scripts/check-glibc-baseline.sh "target/release/${{ matrix.library }}" 2.28
+          bash scripts/check-glibc-baseline.sh "target/release/${{ matrix.cli_binary }}" 2.28
 
-      - name: Stage native library
+      - name: Stage native library and CLI binary
         shell: bash
         run: |
-          mkdir -p "dist/native/${{ matrix.platform }}"
+          mkdir -p "dist/native/${{ matrix.platform }}" "dist/cli/${{ matrix.platform }}"
           cp "target/release/${{ matrix.library }}" "dist/native/${{ matrix.platform }}/${{ matrix.library }}"
+          cp "target/release/${{ matrix.cli_binary }}" "dist/cli/${{ matrix.platform }}/${{ matrix.cli_binary }}"
 
       - name: Upload native library
         uses: actions/upload-artifact@v7
         with:
           name: pdfa-native-${{ matrix.platform }}
           path: dist/native/${{ matrix.platform }}
+          if-no-files-found: error
+
+      - name: Upload CLI binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdfa-cli-${{ matrix.platform }}
+          path: dist/cli/${{ matrix.platform }}
           if-no-files-found: error
 
   publish:
@@ -212,6 +227,98 @@ jobs:
         env:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: mvn -B -Prelease deploy
+
+      - name: Upload Java release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdfa-java-artifacts
+          path: |
+            bindings/java/target/pdfa-converter-${{ env.RELEASE_VERSION }}.jar
+            bindings/java/target/pdfa-converter-${{ env.RELEASE_VERSION }}-sources.jar
+            bindings/java/target/pdfa-converter-${{ env.RELEASE_VERSION }}-javadoc.jar
+            bindings/spring-boot-starter/target/pdfa-converter-spring-boot-starter-${{ env.RELEASE_VERSION }}.jar
+          if-no-files-found: error
+
+  github-release:
+    name: Create GitHub Release
+    needs: publish
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download CLI binaries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: pdfa-cli-*
+          path: release/cli
+          merge-multiple: false
+
+      - name: Download native libraries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: pdfa-native-*
+          path: release/native
+          merge-multiple: false
+
+      - name: Download Java artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: pdfa-java-artifacts
+          path: release/java
+
+      - name: Prepare release assets
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p release/assets
+
+          for platform in linux-x86-64 linux-aarch64 darwin-x86-64 darwin-aarch64 win32-x86-64; do
+            dir="release/cli/pdfa-cli-${platform}"
+            if [[ "$platform" == "win32-x86-64" ]]; then
+              src="$(find "$dir" -type f -name 'pdfa.exe' | head -n 1)"
+              test -n "$src"
+              cp "$src" "release/assets/pdfa-${version}-${platform}.exe"
+            else
+              src="$(find "$dir" -type f -name 'pdfa' | head -n 1)"
+              test -n "$src"
+              cp "$src" "release/assets/pdfa-${version}-${platform}"
+              chmod +x "release/assets/pdfa-${version}-${platform}"
+            fi
+          done
+
+          for platform in linux-x86-64 linux-aarch64 darwin-x86-64 darwin-aarch64 win32-x86-64; do
+            dir="release/native/pdfa-native-${platform}"
+            case "$platform" in
+              linux-*) lib="libpdfa_ffi.so"; ext="so" ;;
+              darwin-*) lib="libpdfa_ffi.dylib"; ext="dylib" ;;
+              win32-*) lib="pdfa_ffi.dll"; ext="dll" ;;
+            esac
+            src="$(find "$dir" -type f -name "$lib" | head -n 1)"
+            test -n "$src"
+            cp "$src" "release/assets/pdfa_ffi-${version}-${platform}.${ext}"
+          done
+
+          cp "release/java/pdfa-converter-${version}.jar" "release/assets/"
+          cp "release/java/pdfa-converter-${version}-sources.jar" "release/assets/"
+          cp "release/java/pdfa-converter-${version}-javadoc.jar" "release/assets/"
+          cp "release/java/pdfa-converter-spring-boot-starter-${version}.jar" "release/assets/"
+
+          # Smoke test that the Linux x86-64 CLI artifact actually runs.
+          "release/assets/pdfa-${version}-linux-x86-64" --version
+
+          (cd release/assets && sha256sum * > SHA256SUMS)
+          ls -lh release/assets
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "${GITHUB_REF_NAME}" release/assets/* \
+            --title "PDF/A Converter ${GITHUB_REF_NAME}" \
+            --generate-notes
 
   verify-consumption:
     name: Verify Maven Central consumption

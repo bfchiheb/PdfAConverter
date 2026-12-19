@@ -2,7 +2,7 @@
 
 A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-line interface, and a JNA-based Java library.
 
-> **Project status: pre-release (0.1.0).** The project is under active development. Public APIs, native ABI, and packaging may change before the first stable release. The Java library is not yet published to Maven Central.
+> **Current release: 0.1.0.** The Java library and Spring Boot 3 starter are published to Maven Central. The project remains pre-1.0, so APIs and native ABI may still evolve in later releases.
 
 ## Features
 
@@ -21,7 +21,7 @@ A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-li
 
 This is an early-stage project. Before relying on it in production, review these current limitations:
 
-- **Maven Central:** not published yet (core library and Spring Boot starter). Build and install artifacts locally for now.
+- **Maven Central:** core library and Spring Boot starter version `0.1.0` are available from Maven Central. Snapshot builds are not published.
 - **Spring Boot starter:** targets Spring Boot 3.x and requires Java 17+. The core Java library remains Java 11 compatible.
 - **Java native library:** supported targets are Linux x86-64, Linux ARM64, macOS Intel, macOS Apple Silicon, and Windows x86-64. CI builds and bundles all five libraries into the release JAR. Local Maven builds bundle the current platform's `cargo build` output. On other platforms, provide `libpdfa_ffi` on `java.library.path`.
 - **Linux glibc baseline:** Linux native libraries are built in `manylinux_2_28` containers and require glibc 2.28 or newer (verified by `scripts/check-glibc-baseline.sh`), covering RHEL/AlmaLinux/Rocky/Oracle Linux 8+, Ubuntu 20.04+, Debian 10+, and Amazon Linux 2023.
@@ -49,6 +49,45 @@ This is an early-stage project. Before relying on it in production, review these
 | Windows | x86-64 | `win32-x86-64/pdfa_ffi.dll` |
 
 Linux binaries target glibc 2.28+ and are built in CI inside `manylinux_2_28` containers (x86-64 and ARM64). CI also smoke-tests loading the bundled JAR library on AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, and Ubuntu 22.04/24.04. The cross-platform workflow builds each native library on its native runner, tests the Java wrapper and Spring Boot starter across JDK 11/17/21, and assembles an all-platform JAR as a CI artifact.
+
+### Verified support matrix
+
+| Component | Java | Spring Boot | Tested platforms |
+|---|---|---|---|
+| `pdfa-converter` | 11, 17, 21 | — | Linux x86-64/ARM64, macOS Intel/Apple Silicon, Windows x86-64 |
+| `pdfa-converter-spring-boot-starter` | 17, 21 | 3.x (tested with 3.5.16) | Linux x86-64/ARM64, macOS Intel/Apple Silicon, Windows x86-64 |
+
+## Installation
+
+### Maven Central
+
+Core Java library:
+
+```xml
+<dependency>
+    <groupId>tn.technes</groupId>
+    <artifactId>pdfa-converter</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+Spring Boot 3 starter (includes the core library transitively):
+
+```xml
+<dependency>
+    <groupId>tn.technes</groupId>
+    <artifactId>pdfa-converter-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
+
+### API documentation
+
+Javadoc for the Java library and Spring Boot starter is published at:
+
+https://bfchiheb.github.io/PdfAConverter/
+
+Javadoc and sources JARs are also attached to the Maven Central artifacts.
 
 ## Third-Party Dependencies and Licensing
 
@@ -197,7 +236,7 @@ The optional starter auto-configures a `PdfAConverter` bean from `pdfaconverter.
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
@@ -229,7 +268,21 @@ public class DocumentService {
 }
 ```
 
-All properties support relaxed binding and environment variables such as `PDFACONVERTER_LEVEL` and `PDFACONVERTER_GHOSTSCRIPT_PATH`. Defining your own `PdfAConverter` bean disables auto-configuration. See [`bindings/spring-boot-starter/README.md`](bindings/spring-boot-starter/README.md) for the full property list.
+All properties support relaxed binding and environment variables such as `PDFACONVERTER_LEVEL` and `PDFACONVERTER_GHOSTSCRIPT_PATH`. Defining your own `PdfAConverter` bean disables auto-configuration.
+
+| Property | Default | Description |
+|---|---|---|
+| `pdfaconverter.level` | `2b` | Target level: `1b`, `2b`, or `3b` (also accepts `PDFA_1B`/`PDF/A-1b` forms) |
+| `pdfaconverter.embed-fonts` | `true` | Embed all fonts |
+| `pdfaconverter.compress` | `true` | Enable content/image compression |
+| `pdfaconverter.color-profile` | auto-detect | ICC color profile path |
+| `pdfaconverter.ghostscript-path` | auto-detect | Explicit Ghostscript executable path |
+| `pdfaconverter.title` | unset | Document title metadata |
+| `pdfaconverter.author` | unset | Document author metadata |
+| `pdfaconverter.subject` | unset | Document subject metadata |
+| `pdfaconverter.creator` | unset | Document creator metadata |
+
+See [`bindings/spring-boot-starter/README.md`](bindings/spring-boot-starter/README.md) for the starter-specific reference.
 
 ### Command line
 
@@ -259,7 +312,7 @@ CLI usage errors exit with code `2`; runtime failures exit with code `1`.
 
 ## Releasing
 
-Releases are tag-driven through `.github/workflows/release.yml`: pushing a `v*` tag builds all native libraries, signs and publishes `pdfa-converter` and `pdfa-converter-spring-boot-starter` to Maven Central, and verifies clean-project consumption. See [`RELEASING.md`](RELEASING.md) for prerequisites, required repository secrets, and the release checklist.
+Releases are tag-driven through `.github/workflows/release.yml`: pushing a `v*` tag builds all native libraries and CLI binaries, signs and publishes `pdfa-converter` and `pdfa-converter-spring-boot-starter` to Maven Central, creates a GitHub Release with CLI/native/Java assets and checksums, and verifies clean-project consumption. A separate `.github/workflows/docs.yml` workflow publishes the Javadoc site to GitHub Pages. See [`RELEASING.md`](RELEASING.md) for prerequisites, required repository secrets, and the release checklist.
 
 ## Repository Layout
 
