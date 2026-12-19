@@ -51,6 +51,15 @@ pub struct ConversionResult {
     pub errors: Vec<String>,
 }
 
+/// Outcome of converting PDF bytes directly (blob conversion).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BlobConversionResult {
+    /// Converted PDF bytes.
+    pub data: Vec<u8>,
+    /// Warnings reported during conversion.
+    pub warnings: Vec<String>,
+}
+
 impl ConversionResult {
     /// Create a successful result.
     pub fn success(output_path: std::path::PathBuf) -> Self {

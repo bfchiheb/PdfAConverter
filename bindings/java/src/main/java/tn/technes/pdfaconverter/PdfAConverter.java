@@ -20,8 +20,9 @@ import java.util.Objects;
  * {@link #close()} is idempotent and waits for any in-progress operation. Any
  * operation after close throws {@link IllegalStateException}.
  *
- * <p>{@link #convert(Path, Path)} and {@link #info(Path)} throw
- * {@link PdfAException} when the native backend reports an error.
+ * <p>{@link #convert(Path, Path)} and {@link #convert(byte[])} throw
+ * {@link PdfAException} when the native backend reports an error; {@link #info(Path)}
+ * throws {@link PdfAException} when information cannot be read.
  */
 public final class PdfAConverter implements AutoCloseable {
     private static final String NATIVE_ENCODING = StandardCharsets.UTF_8.name();
@@ -274,6 +275,55 @@ public final class PdfAConverter implements AutoCloseable {
             return new ConversionResult(outputPath, readMessages(nativeResult.warnings));
         } finally {
             nativeLib().pdfa_converter_free_result(nativeResult);
+        }
+    }
+
+    /**
+     * Converts an in-memory PDF document to PDF/A bytes.
+     *
+     * <p>The library stages the input and output in a private temporary
+     * directory and removes it on both success and failure, so callers do not
+     * need to manage files. The entire PDF is held in memory; for large
+     * documents consider {@link #convert(Path, Path)} to avoid the extra
+     * memory copies.
+     *
+     * @param input PDF document bytes
+     * @return converted PDF bytes and any warnings
+     * @throws NullPointerException if {@code input} is {@code null}
+     * @throws IllegalStateException if this converter is closed
+     * @throws PdfAException if the conversion fails
+     */
+    public synchronized BlobConversionResult convert(byte[] input) {
+        Objects.requireNonNull(input, "input");
+        Pointer currentHandle = requireOpen();
+
+        NativeLibrary.PdfABlobConversionResult nativeResult =
+            new NativeLibrary.PdfABlobConversionResult();
+        try {
+            nativeLib().pdfa_converter_convert_bytes(
+                currentHandle, input, input.length, nativeResult
+            );
+            nativeResult.read();
+
+            String errorMessage = readString(nativeResult.error_message);
+            if (nativeResult.success == 0) {
+                throw new PdfAException(
+                    errorMessage != null && !errorMessage.isEmpty()
+                        ? errorMessage
+                        : "Conversion failed"
+                );
+            }
+
+            if (nativeResult.data == null || nativeResult.data_len <= 0) {
+                throw new PdfAException("Native backend returned no output data");
+            }
+            if (nativeResult.data_len > Integer.MAX_VALUE) {
+                throw new PdfAException("Converted PDF is too large to return as a byte array");
+            }
+            byte[] data = nativeResult.data.getByteArray(0, (int) nativeResult.data_len);
+            return new BlobConversionResult(data, readMessages(nativeResult.warnings));
+        } finally {
+            nativeLib().pdfa_converter_free_blob_result(nativeResult);
         }
     }
 

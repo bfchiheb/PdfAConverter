@@ -56,6 +56,21 @@ interface NativeLibrary extends Library {
         }
     }
 
+    class PdfABlobConversionResult extends Structure {
+        public byte success;
+        public Pointer data;
+        public long data_len;
+        public Pointer error_message;
+        public Pointer warnings;
+
+        @Override
+        protected List<String> getFieldOrder() {
+            return Arrays.asList(
+                "success", "data", "data_len", "error_message", "warnings"
+            );
+        }
+    }
+
     class PdfAInfoResult extends Structure {
         public int pages;
         public int is_encrypted;
@@ -95,6 +110,15 @@ interface NativeLibrary extends Library {
     );
 
     void pdfa_converter_free_result(PdfAConversionResult result);
+
+    void pdfa_converter_convert_bytes(
+        Pointer converter,
+        byte[] input_data,
+        long input_len,
+        PdfABlobConversionResult result
+    );
+
+    void pdfa_converter_free_blob_result(PdfABlobConversionResult result);
 
     void pdfa_converter_info(
         Pointer converter,
