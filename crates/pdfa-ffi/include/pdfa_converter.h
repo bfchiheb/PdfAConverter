@@ -50,6 +50,14 @@ typedef struct {
 } PdfAConversionResult;
 
 typedef struct {
+    bool    success;
+    uint8_t *data;          /* converted PDF bytes; free with pdfa_converter_free_blob_result */
+    size_t  data_len;       /* number of bytes in data; 0 when data is NULL */
+    char   *error_message;  /* free with pdfa_converter_free_blob_result */
+    char   *warnings;       /* newline-separated; free with pdfa_converter_free_blob_result */
+} PdfABlobConversionResult;
+
+typedef struct {
     int32_t pages;          /* -1 if unknown */
     int32_t is_encrypted;   /* -1 unknown, 0 no, 1 yes */
     int32_t pdf_a_level;    /* -1 if unknown, otherwise a PdfALevel value */
@@ -90,6 +98,22 @@ void pdfa_converter_convert(
 
 /* Free strings inside a PdfAConversionResult and reset them to NULL. */
 void pdfa_converter_free_result(PdfAConversionResult *result);
+
+/* Convert in-memory PDF bytes to PDF/A bytes. The library owns and removes
+   all temporary files on success and failure. result must not be NULL. Null
+   converter or data pointers are reported as a failed result. On success,
+   result->data holds result->data_len bytes owned by the library. The caller
+   must call pdfa_converter_free_blob_result. */
+void pdfa_converter_convert_bytes(
+    PdfAConverter             *converter,
+    const uint8_t             *input_data,
+    size_t                     input_len,
+    PdfABlobConversionResult  *result
+);
+
+/* Free the buffer and strings inside a PdfABlobConversionResult and reset
+   them to zero/NULL. */
+void pdfa_converter_free_blob_result(PdfABlobConversionResult *result);
 
 /* Extract info from a PDF file. result must not be NULL. Null paths are
    reported as an error result. The caller must call

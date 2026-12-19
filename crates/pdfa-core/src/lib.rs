@@ -8,7 +8,7 @@ pub mod types;
 
 pub use error::{PdfAError, Result};
 pub use options::ConversionOptions;
-pub use types::{ConversionResult, PdfALevel, PdfInfo};
+pub use types::{BlobConversionResult, ConversionResult, PdfALevel, PdfInfo};
 
 /// Backend-agnostic PDF/A converter trait.
 ///
@@ -25,6 +25,49 @@ pub trait Converter: Send + Sync {
         input: &std::path::Path,
         output: &std::path::Path,
     ) -> Result<ConversionResult>;
+
+    /// Convert an in-memory PDF document to PDF/A bytes.
+    ///
+    /// The input and output PDFs are staged in a private temporary directory
+    /// owned by the library, which is removed when conversion succeeds or
+    /// fails. No caller-managed files are required.
+    ///
+    /// The whole input and output are held in memory; for very large
+    /// documents prefer [`Converter::convert`] to stream through files.
+    fn convert_bytes(&self, input: &[u8]) -> Result<BlobConversionResult> {
+        if input.is_empty() {
+            return Err(PdfAError::InvalidPdf("Input PDF data is empty".into()));
+        }
+
+        let dir = tempfile::Builder::new().prefix("pdfa-blob-").tempdir()?;
+        let input_path = dir.path().join("input.pdf");
+        let output_path = dir.path().join("output.pdf");
+
+        std::fs::write(&input_path, input)?;
+        let result = self.convert(&input_path, &output_path)?;
+
+        if !result.success {
+            let message = if result.errors.is_empty() {
+                "Conversion failed".to_string()
+            } else {
+                result.errors.join("; ")
+            };
+            return Err(PdfAError::ConversionFailed(message));
+        }
+
+        if !output_path.exists() {
+            return Err(PdfAError::ConversionFailed(
+                "Conversion reported success but no output was produced".into(),
+            ));
+        }
+
+        let data = std::fs::read(&output_path)?;
+        if data.is_empty() {
+            return Err(PdfAError::ConversionFailed("Conversion produced an empty output".into()));
+        }
+
+        Ok(BlobConversionResult { data, warnings: result.warnings })
+    }
 
     /// Extract metadata from a PDF file.
     fn info(&self, input: &std::path::Path) -> Result<PdfInfo>;
@@ -195,5 +238,127 @@ mod tests {
     fn test_converter_trait_object_send_sync() {
         fn check_send_sync<T: Send + Sync>() {}
         check_send_sync::<Box<dyn Converter>>();
+    }
+
+    #[derive(Clone, Copy)]
+    enum FakeOutcome {
+        Success,
+        FailureResult,
+        ErrorResult,
+        NoOutput,
+        EmptyOutput,
+    }
+
+    struct FakeConverter {
+        outcome: FakeOutcome,
+        paths: std::sync::Mutex<Vec<(PathBuf, PathBuf)>>,
+    }
+
+    impl FakeConverter {
+        fn new(outcome: FakeOutcome) -> Self {
+            Self { outcome, paths: std::sync::Mutex::new(Vec::new()) }
+        }
+
+        fn recorded_paths(&self) -> Vec<(PathBuf, PathBuf)> {
+            self.paths.lock().unwrap().clone()
+        }
+    }
+
+    impl Converter for FakeConverter {
+        fn convert(
+            &self,
+            input: &std::path::Path,
+            output: &std::path::Path,
+        ) -> Result<ConversionResult> {
+            self.paths.lock().unwrap().push((input.to_path_buf(), output.to_path_buf()));
+            assert_eq!(std::fs::read(input).expect("staged input"), b"%PDF-1.4 input");
+            match self.outcome {
+                FakeOutcome::Success => {
+                    std::fs::write(output, b"%PDF-1.7 converted")?;
+                    let mut result = ConversionResult::success(output.to_path_buf());
+                    result.warnings.push("font substituted".into());
+                    Ok(result)
+                }
+                FakeOutcome::FailureResult => {
+                    Ok(ConversionResult::failure(vec!["backend failed".into()]))
+                }
+                FakeOutcome::ErrorResult => {
+                    Err(PdfAError::ExecutionFailed("execution failed".into()))
+                }
+                FakeOutcome::NoOutput => Ok(ConversionResult::success(output.to_path_buf())),
+                FakeOutcome::EmptyOutput => {
+                    std::fs::write(output, b"")?;
+                    Ok(ConversionResult::success(output.to_path_buf()))
+                }
+            }
+        }
+
+        fn info(&self, _input: &std::path::Path) -> Result<PdfInfo> {
+            unreachable!("info is not used by blob conversion tests")
+        }
+    }
+
+    #[test]
+    fn test_convert_bytes_success_and_cleanup() {
+        let converter = FakeConverter::new(FakeOutcome::Success);
+        let blob = converter.convert_bytes(b"%PDF-1.4 input").expect("blob conversion");
+
+        assert_eq!(blob.data, b"%PDF-1.7 converted");
+        assert_eq!(blob.warnings, vec!["font substituted".to_string()]);
+
+        let paths = converter.recorded_paths();
+        assert_eq!(paths.len(), 1);
+        let (input, output) = &paths[0];
+        assert!(!input.exists(), "temporary input must be cleaned up");
+        assert!(!output.exists(), "temporary output must be cleaned up");
+        assert!(!input.parent().unwrap().exists(), "temporary directory must be removed");
+    }
+
+    #[test]
+    fn test_convert_bytes_failure_result_cleans_up() {
+        let converter = FakeConverter::new(FakeOutcome::FailureResult);
+        let err = converter.convert_bytes(b"%PDF-1.4 input").unwrap_err();
+
+        assert!(matches!(err, PdfAError::ConversionFailed(_)), "unexpected error: {err}");
+        assert!(err.to_string().contains("backend failed"));
+
+        let (input, output) = converter.recorded_paths().remove(0);
+        assert!(!input.exists());
+        assert!(!output.exists());
+        assert!(!input.parent().unwrap().exists());
+    }
+
+    #[test]
+    fn test_convert_bytes_backend_error_cleans_up() {
+        let converter = FakeConverter::new(FakeOutcome::ErrorResult);
+        let err = converter.convert_bytes(b"%PDF-1.4 input").unwrap_err();
+
+        assert!(matches!(err, PdfAError::ExecutionFailed(_)), "unexpected error: {err}");
+
+        let (input, output) = converter.recorded_paths().remove(0);
+        assert!(!input.exists());
+        assert!(!output.exists());
+        assert!(!input.parent().unwrap().exists());
+    }
+
+    #[test]
+    fn test_convert_bytes_missing_or_empty_output_fails() {
+        for outcome in [FakeOutcome::NoOutput, FakeOutcome::EmptyOutput] {
+            let converter = FakeConverter::new(outcome);
+            let err = converter.convert_bytes(b"%PDF-1.4 input").unwrap_err();
+            assert!(matches!(err, PdfAError::ConversionFailed(_)), "unexpected error: {err}");
+
+            let (input, _output) = converter.recorded_paths().remove(0);
+            assert!(!input.parent().unwrap().exists());
+        }
+    }
+
+    #[test]
+    fn test_convert_bytes_rejects_empty_input() {
+        let converter = FakeConverter::new(FakeOutcome::Success);
+        let err = converter.convert_bytes(b"").unwrap_err();
+
+        assert!(matches!(err, PdfAError::InvalidPdf(_)), "unexpected error: {err}");
+        assert!(converter.recorded_paths().is_empty());
     }
 }

@@ -59,6 +59,20 @@ pub struct PdfAConversionResult {
     pub warnings: *mut c_char,
 }
 
+/// Result of converting in-memory PDF bytes to PDF/A.
+///
+/// The caller must call `pdfa_converter_free_blob_result` to release the
+/// output data and any strings. `data` is `NULL` when `data_len` is zero.
+#[repr(C)]
+pub struct PdfABlobConversionResult {
+    pub success: bool,
+    pub data: *mut u8,
+    pub data_len: usize,
+    pub error_message: *mut c_char,
+    /// Warnings reported during conversion, separated by `\n`.
+    pub warnings: *mut c_char,
+}
+
 /// Metadata about a PDF file.
 ///
 /// The caller must call `pdfa_converter_free_info_result` to release all
@@ -89,6 +103,7 @@ pub struct PdfAConverter {
 type PdfAConverterPtr = *mut PdfAConverter;
 type PdfAConversionOptionsPtr = *const PdfAConversionOptions;
 type PdfAConversionResultPtr = *mut PdfAConversionResult;
+type PdfABlobConversionResultPtr = *mut PdfABlobConversionResult;
 type PdfAInfoResultPtr = *mut PdfAInfoResult;
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -159,6 +174,22 @@ fn free_string(s: *mut c_char) {
         unsafe {
             drop(CString::from_raw(s));
         }
+    }
+}
+
+fn make_bytes(data: Vec<u8>) -> (*mut u8, usize) {
+    if data.is_empty() {
+        return (ptr::null_mut(), 0);
+    }
+    let len = data.len();
+    let boxed: Box<[u8]> = data.into_boxed_slice();
+    let raw = Box::into_raw(boxed) as *mut u8;
+    (raw, len)
+}
+
+unsafe fn free_bytes(data: *mut u8, len: usize) {
+    if !data.is_null() && len > 0 {
+        drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(data, len)));
     }
 }
 
@@ -279,6 +310,74 @@ pub extern "C" fn pdfa_converter_convert(
             ),
             warnings: make_string(&conv_result.warnings.join("\n")),
         };
+    }
+}
+
+/// Convert in-memory PDF bytes to PDF/A bytes.
+///
+/// Writes the result into the caller-supplied, zero-initialized `result` struct.
+/// The caller must call `pdfa_converter_free_blob_result` when done. Passing a
+/// null `result` is a no-op. Null converter or data pointers are reported as a
+/// failed result. The library owns all temporary files used during conversion
+/// and removes them on both success and failure.
+#[no_mangle]
+pub extern "C" fn pdfa_converter_convert_bytes(
+    converter: PdfAConverterPtr,
+    input_data: *const u8,
+    input_len: usize,
+    result: PdfABlobConversionResultPtr,
+) {
+    if result.is_null() {
+        return;
+    }
+
+    let conv_result = catch_unwind(AssertUnwindSafe(|| {
+        if converter.is_null() {
+            return Err("Invalid converter pointer".to_string());
+        }
+        if input_len > isize::MAX as usize {
+            return Err("Input data is too large".to_string());
+        }
+        let input: &[u8] = if input_len == 0 {
+            &[]
+        } else if input_data.is_null() {
+            return Err("Input data is null or invalid".to_string());
+        } else {
+            unsafe { std::slice::from_raw_parts(input_data, input_len) }
+        };
+
+        unsafe { &*converter }.inner.convert_bytes(input).map_err(|e| e.to_string())
+    }))
+    .unwrap_or_else(|_| Err("Internal error during blob conversion".to_string()));
+
+    let (success, data, data_len, error_message, warnings) = match conv_result {
+        Ok(blob) => {
+            let (data, data_len) = make_bytes(blob.data);
+            (true, data, data_len, ptr::null_mut(), make_string(&blob.warnings.join("\n")))
+        }
+        Err(error) => (false, ptr::null_mut(), 0, make_string(&error), ptr::null_mut()),
+    };
+
+    unsafe {
+        *result = PdfABlobConversionResult { success, data, data_len, error_message, warnings };
+    }
+}
+
+/// Free the buffer and strings allocated by `pdfa_converter_convert_bytes`.
+///
+/// Passing a null pointer is safe. Fields are reset to zero/null.
+#[no_mangle]
+pub extern "C" fn pdfa_converter_free_blob_result(result: PdfABlobConversionResultPtr) {
+    if !result.is_null() {
+        unsafe {
+            free_bytes((*result).data, (*result).data_len);
+            free_string((*result).error_message);
+            free_string((*result).warnings);
+            (*result).data = ptr::null_mut();
+            (*result).data_len = 0;
+            (*result).error_message = ptr::null_mut();
+            (*result).warnings = ptr::null_mut();
+        }
     }
 }
 
@@ -408,6 +507,43 @@ mod tests {
 
     fn zeroed_info_result() -> PdfAInfoResult {
         unsafe { std::mem::zeroed() }
+    }
+
+    fn zeroed_blob_result() -> PdfABlobConversionResult {
+        unsafe { std::mem::zeroed() }
+    }
+
+    fn gs_available() -> bool {
+        std::process::Command::new("gs")
+            .arg("--version")
+            .output()
+            .map(|output| output.status.success())
+            .unwrap_or(false)
+    }
+
+    fn minimal_pdf_bytes() -> Vec<u8> {
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>",
+        ];
+        let mut pdf = String::from("%PDF-1.4\n");
+        let mut offsets = Vec::new();
+        for (index, body) in objects.iter().enumerate() {
+            offsets.push(pdf.len());
+            pdf.push_str(&format!("{} 0 obj\n{}\nendobj\n", index + 1, body));
+        }
+        let xref_offset = pdf.len();
+        pdf.push_str(&format!("xref\n0 {}\n", objects.len() + 1));
+        pdf.push_str("0000000000 65535 f \n");
+        for offset in &offsets {
+            pdf.push_str(&format!("{offset:010} 00000 n \n"));
+        }
+        pdf.push_str(&format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n",
+            objects.len() + 1
+        ));
+        pdf.into_bytes()
     }
 
     #[test]
@@ -556,6 +692,7 @@ mod tests {
             assert_eq!(std::mem::size_of::<PdfAConversionOptions>(), 56);
             assert_eq!(std::mem::size_of::<PdfAConversionResult>(), 32);
             assert_eq!(std::mem::size_of::<PdfAInfoResult>(), 72);
+            assert_eq!(std::mem::size_of::<PdfABlobConversionResult>(), 40);
         }
         assert_eq!(std::mem::size_of::<i32>(), 4);
     }
@@ -591,5 +728,114 @@ mod tests {
         let conv = pdfa_converter_new(&opts as *const _);
         assert!(!conv.is_null());
         pdfa_converter_free(conv);
+    }
+
+    #[test]
+    fn test_convert_bytes_invalid_pdf_returns_error() {
+        let opts = default_options();
+        let conv = pdfa_converter_new(&opts as *const _);
+        assert!(!conv.is_null());
+
+        let input = b"not a pdf";
+        let mut result = zeroed_blob_result();
+        pdfa_converter_convert_bytes(conv, input.as_ptr(), input.len(), &mut result as *mut _);
+
+        assert!(!result.success);
+        assert!(result.data.is_null());
+        assert_eq!(result.data_len, 0);
+        assert!(!result.error_message.is_null());
+        assert!(result.warnings.is_null());
+
+        pdfa_converter_free_blob_result(&mut result as *mut _);
+        assert!(result.data.is_null());
+        assert_eq!(result.data_len, 0);
+        assert!(result.error_message.is_null());
+        pdfa_converter_free(conv);
+    }
+
+    #[test]
+    fn test_convert_bytes_null_arguments_are_safe() {
+        let opts = default_options();
+        let conv = pdfa_converter_new(&opts as *const _);
+        let input = b"data";
+
+        // Null converter.
+        let mut result = zeroed_blob_result();
+        pdfa_converter_convert_bytes(
+            ptr::null_mut(),
+            input.as_ptr(),
+            input.len(),
+            &mut result as *mut _,
+        );
+        assert!(!result.success);
+        assert!(!result.error_message.is_null());
+        pdfa_converter_free_blob_result(&mut result as *mut _);
+
+        // Null input pointer with a non-zero length.
+        pdfa_converter_convert_bytes(conv, ptr::null(), input.len(), &mut result as *mut _);
+        assert!(!result.success);
+        pdfa_converter_free_blob_result(&mut result as *mut _);
+
+        // Null input pointer with zero length is treated as empty input.
+        pdfa_converter_convert_bytes(conv, ptr::null(), 0, &mut result as *mut _);
+        assert!(!result.success);
+        assert!(!result.error_message.is_null());
+        pdfa_converter_free_blob_result(&mut result as *mut _);
+
+        // Null result is a no-op.
+        pdfa_converter_convert_bytes(conv, input.as_ptr(), input.len(), ptr::null_mut());
+
+        pdfa_converter_free(conv);
+    }
+
+    #[test]
+    fn test_convert_bytes_with_ghostscript_success() {
+        if !gs_available() {
+            eprintln!("Skipping: Ghostscript not installed");
+            return;
+        }
+
+        let opts = default_options();
+        let conv = pdfa_converter_new(&opts as *const _);
+        assert!(!conv.is_null());
+
+        let input = minimal_pdf_bytes();
+        let mut result = zeroed_blob_result();
+        pdfa_converter_convert_bytes(conv, input.as_ptr(), input.len(), &mut result as *mut _);
+
+        assert!(result.success, "blob conversion should succeed");
+        assert!(result.error_message.is_null());
+        assert!(!result.data.is_null());
+        assert!(result.data_len > 100);
+
+        let data = unsafe { std::slice::from_raw_parts(result.data, result.data_len) };
+        assert!(data.starts_with(b"%PDF-"));
+        assert!(data.windows(5).any(|window| window == b"%%EOF"));
+
+        pdfa_converter_free_blob_result(&mut result as *mut _);
+        assert!(result.data.is_null());
+        assert_eq!(result.data_len, 0);
+        pdfa_converter_free(conv);
+    }
+
+    #[test]
+    fn test_free_blob_result_multiple_times_no_crash() {
+        pdfa_converter_free_blob_result(ptr::null_mut());
+
+        let (data, data_len) = make_bytes(vec![1, 2, 3, 4]);
+        let mut result = PdfABlobConversionResult {
+            success: true,
+            data,
+            data_len,
+            error_message: make_string("error"),
+            warnings: make_string("warning"),
+        };
+        pdfa_converter_free_blob_result(&mut result as *mut _);
+        assert!(result.data.is_null());
+        assert_eq!(result.data_len, 0);
+        assert!(result.error_message.is_null());
+        assert!(result.warnings.is_null());
+
+        pdfa_converter_free_blob_result(&mut result as *mut _);
     }
 }

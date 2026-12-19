@@ -3,7 +3,9 @@ package tn.technes.pdfaconverter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -132,6 +134,63 @@ class PdfAConverterTest {
             assertNotNull(error.getMessage());
             assertFalse(error.getMessage().isEmpty());
         }
+    }
+
+    @Test
+    void testConvertBytesRejectsNullEmptyAndInvalidInput() {
+        try (PdfAConverter converter = PdfAConverter.builder().build()) {
+            assertThrows(NullPointerException.class, () -> converter.convert((byte[]) null));
+
+            PdfAException empty = assertThrows(
+                PdfAException.class, () -> converter.convert(new byte[0]));
+            assertNotNull(empty.getMessage());
+            assertFalse(empty.getMessage().isEmpty());
+
+            PdfAException invalid = assertThrows(
+                PdfAException.class,
+                () -> converter.convert("not a pdf".getBytes(StandardCharsets.UTF_8)));
+            assertNotNull(invalid.getMessage());
+            assertFalse(invalid.getMessage().isEmpty());
+        }
+    }
+
+    @Test
+    void testConvertBytesAfterCloseThrows() {
+        PdfAConverter converter = PdfAConverter.builder().build();
+        converter.close();
+
+        assertThrows(IllegalStateException.class,
+            () -> converter.convert("data".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void testBlobConversionResultIsImmutableAndValueBased() {
+        byte[] source = {1, 2, 3};
+        BlobConversionResult result =
+            new BlobConversionResult(source, Collections.singletonList("warning"));
+
+        source[0] = 9;
+        assertArrayEquals(new byte[]{1, 2, 3}, result.data());
+        assertEquals(3, result.size());
+
+        byte[] copy = result.data();
+        copy[1] = 9;
+        assertArrayEquals(new byte[]{1, 2, 3}, result.data());
+
+        assertEquals(
+            new BlobConversionResult(new byte[]{1, 2, 3}, Collections.singletonList("warning")),
+            result);
+        assertEquals(result.hashCode(), new BlobConversionResult(
+            new byte[]{1, 2, 3}, Collections.singletonList("warning")).hashCode());
+        assertThrows(
+            UnsupportedOperationException.class,
+            () -> result.warnings().add("another"));
+        assertTrue(result.toString().contains("size=3"));
+    }
+
+    @Test
+    void testBlobResultNativeLayout() {
+        assertEquals(40, new NativeLibrary.PdfABlobConversionResult().size());
     }
 
     @Test

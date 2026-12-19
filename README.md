@@ -7,6 +7,7 @@ A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-li
 ## Features
 
 - Convert PDF files to PDF/A-1b, PDF/A-2b, and PDF/A-3b with Ghostscript, including embedded ICC output intents.
+- Convert in-memory PDF bytes (blobs) to PDF/A bytes without caller-managed files, with automatic temporary-file cleanup.
 - Apply document metadata (`title`, `author`, `subject`, `creator`) during conversion.
 - Read PDF metadata, page count, encryption status, and detected PDF/A level.
 - Backend-agnostic Rust core API (`pdfa-core`).
@@ -121,10 +122,35 @@ public class Example {
 }
 ```
 
+### In-memory (blob) conversion
+
+When files are managed elsewhere (for example, uploading to another service), convert PDF bytes directly:
+
+```java
+import tn.technes.pdfaconverter.BlobConversionResult;
+
+import java.nio.file.Files;
+import java.util.List;
+
+byte[] input = Files.readAllBytes(Path.of("input.pdf"));
+try (PdfAConverter converter = PdfAConverter.builder()
+        .level(PdfALevel.PDFA_2B)
+        .build()) {
+    BlobConversionResult result = converter.convert(input);
+    byte[] pdfaBytes = result.data();
+    List<String> warnings = result.warnings();
+}
+```
+
+The same capability is available from Rust as `Converter::convert_bytes(&[u8])` (returning `BlobConversionResult`) and from C as `pdfa_converter_convert_bytes` (free the result with `pdfa_converter_free_blob_result`).
+
+- The library stages the input and generated output in a private temporary directory and deletes it on both success and failure.
+- The input and converted PDFs are held in memory, and Java returns defensive copies of the byte array. For very large documents, prefer the file-based `convert(Path, Path)` API to reduce memory use.
+
 **Configuration and error handling**
 
 - `builder().ghostscriptPath(Path)` configures Ghostscript when it is not on `PATH`.
-- `convert(...)` and `info(...)` throw `PdfAException` when an operation fails.
+- `convert(...)` (both file and byte-array overloads) and `info(...)` throw `PdfAException` when an operation fails.
 - Null arguments throw `NullPointerException`; operations after `close()` throw `IllegalStateException`.
 - `close()` is idempotent. Converter instances are thread-safe, with operations serialized per instance.
 
