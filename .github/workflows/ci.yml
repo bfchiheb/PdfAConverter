@@ -62,11 +62,6 @@ jobs:
       - name: Build native library
         run: cargo build --release -p pdfa-ffi
 
-      - name: Bundle native library in JAR resources
-        run: |
-          mkdir -p bindings/java/src/main/resources/linux-x86-64
-          cp target/release/libpdfa_ffi.so bindings/java/src/main/resources/linux-x86-64/
-
       - name: Run Java wrapper tests
         run: mvn -B install
         working-directory: bindings/java
@@ -108,11 +103,6 @@ jobs:
 
       - name: Build native library
         run: cargo build --release -p pdfa-ffi
-
-      - name: Bundle native library in JAR resources
-        run: |
-          mkdir -p bindings/java/src/main/resources/linux-x86-64
-          cp target/release/libpdfa_ffi.so bindings/java/src/main/resources/linux-x86-64/
 
       - name: Install core Java library
         run: mvn -B install -DskipTests

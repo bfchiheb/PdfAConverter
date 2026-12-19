@@ -21,7 +21,9 @@
  * instance are serialized. {@code close()} is idempotent.
  *
  * <h2>Backend availability</h2>
- * <p>The native library is bundled for Linux x86-64 and loaded automatically.
+ * <p>Native libraries are bundled for Linux x86-64, Linux ARM64, macOS Intel,
+ * macOS Apple Silicon, and Windows x86-64, and are extracted and loaded
+ * automatically for the current platform.
  * Ghostscript must be installed or supplied with
  * {@link tn.technes.pdfaconverter.PdfAConverter.Builder#ghostscriptPath(java.nio.file.Path)}.
  */

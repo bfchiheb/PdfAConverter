@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Cross-platform native packaging: CI builds `pdfa-ffi` for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64, tests the Java wrapper on JDK 11/17/21 and the Spring Boot starter on JDK 17/21 per platform, and assembles an all-platform Java JAR artifact.
+- Maven profiles automatically bundle the current platform's `target/release` native library; `scripts/check-glibc-baseline.sh` enforces the Linux glibc 2.28 baseline, and `scripts/check-native-load.py` smoke-tests loading across representative Linux distributions in CI.
 - Added optional Spring Boot 3 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` configuration properties, relaxed/environment binding, auto-configured `PdfAConverter` bean, configuration metadata, `ApplicationContextRunner` tests, and runnable example (`examples/spring-boot-basic`).
 - Added Spring Boot 3 starter CI job covering JDK 17 and 21.
 - In-memory PDF blob conversion: `Converter::convert_bytes` in `pdfa-core`, `pdfa_converter_convert_bytes` in the C ABI, and `PdfAConverter.convert(byte[])` returning `BlobConversionResult` in Java, with private temporary-file staging and guaranteed cleanup.
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed the committed single-platform Linux x86-64 native library; native libraries are now built and bundled from CI or local `cargo build` output.
 - Java package renamed from `ai.pdfa` to `tn.technes.pdfaconverter`.
 - Java API now throws `PdfAException` for failed conversions and info operations.
 - Ghostscript conversion now rejects unsupported accessible/Unicode (A/U) conversion levels with a clear error.
