@@ -1,27 +1,45 @@
 # PDF/A Converter Spring Boot Starter
 
-Spring Boot 3 auto-configuration for the `pdfa-converter` Java library.
+Spring Boot 4 auto-configuration for the `pdfa-converter` Java library.
 
 ## Requirements
 
-- Java 17 or newer (Spring Boot 3 requirement)
-- Spring Boot 3.x
-- The core `pdfa-converter` library (`0.1.0`)
+- Java 17 or newer (tested with 17 and 21; Spring Boot 4 requirement)
+- Spring Boot 4.x
+- The core `pdfa-converter` library (`0.2.0-SNAPSHOT` in this repository)
 - Ghostscript installed on `PATH` or configured with `pdfaconverter.ghostscript-path`
 - Native libraries bundled by the core JAR for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64
 
 The core `pdfa-converter` artifact remains Spring-free and Java 11 compatible.
-This starter targets Spring Boot 3 applications.
+This starter targets Spring Boot 4 applications. The released `0.1.0` starter is
+the previous Spring Boot 3 line and should be used only with Spring Boot 3.
+
+### Spring Boot 4 compatibility
+
+The starter is built against Spring Boot `4.2.1`. CI also consumes
+the built starter with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`,
+and `4.2.x` to verify backward compatibility.
+
+Compatibility testing is separate from security support: the starter does not
+override the consuming application's Spring Boot BOM. Applications on older
+Spring Boot lines receive that line's Spring Framework version and must upgrade
+Spring Boot to obtain upstream security fixes.
 
 ## Dependency
+
+The Spring Boot 4 starter is part of the upcoming `0.2.0` release and is currently
+available from this repository as `0.2.0-SNAPSHOT`:
 
 ```xml
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0-SNAPSHOT</version>
 </dependency>
 ```
+
+Spring Boot dependencies are `provided`, so the consuming application's Spring
+Boot parent or BOM controls the runtime versions.
 
 ## Configuration
 

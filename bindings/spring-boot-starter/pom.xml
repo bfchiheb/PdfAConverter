@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.16</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -17,7 +17,7 @@
     <packaging>jar</packaging>
 
     <name>PDF/A Converter Spring Boot Starter</name>
-    <description>Spring Boot 3 auto-configuration for the PDF/A Converter library</description>
+    <description>Spring Boot 4 auto-configuration for the PDF/A Converter library</description>
     <url>https://github.com/bfchiheb/PdfAConverter</url>
 
     <licenses>
@@ -67,11 +67,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
+            <scope>provided</scope>
         </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
+            <scope>provided</scope>
             <optional>true</optional>
         </dependency>
 

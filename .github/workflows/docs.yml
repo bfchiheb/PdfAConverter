@@ -55,7 +55,7 @@ jobs:
             <h1>PDF/A Converter API Documentation</h1>
             <ul>
               <li><a href="java/">Java library (pdfa-converter)</a></li>
-              <li><a href="spring-boot-starter/">Spring Boot 3 starter</a></li>
+              <li><a href="spring-boot-starter/">Spring Boot 4 starter</a></li>
             </ul>
           </body>
           </html>

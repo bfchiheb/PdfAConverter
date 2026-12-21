@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Spring Boot 4 starter CI compatibility matrix that consumes the built starter with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`, verifying resolved Spring Framework 7 dependencies.
+
+### Changed
+
+- Migrated the Spring Boot starter and example to Spring Boot `4.2.1` (Spring Framework `7.1.1`). Spring Boot dependencies are now `provided` so the consuming application's Boot BOM controls runtime versions; the released `0.1.0` starter remains the Spring Boot 3 line.
+
 ### Fixed
 
 - Release workflow now stages Java artifacts into a flat directory and locates downloaded artifacts recursively when assembling GitHub Release assets.
