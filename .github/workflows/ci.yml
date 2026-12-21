@@ -38,7 +38,7 @@ jobs:
         run: cargo test --all
 
   java:
-    name: Java tests and integration tests
+    name: Java tests and integration tests (Java 25)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 11
+          java-version: 25
           cache: maven
           cache-dependency-path: |
             bindings/java/pom.xml
@@ -67,6 +67,8 @@ jobs:
         working-directory: bindings/java
 
       - name: Run Java example
+        env:
+          MAVEN_OPTS: --enable-native-access=ALL-UNNAMED
         run: mvn -B -q compile exec:java -Dexec.args="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/example-output.pdf 2b"
         working-directory: examples/java-basic
 
@@ -75,7 +77,7 @@ jobs:
         working-directory: examples/java-integration
 
   spring-boot-starter-build:
-    name: Spring Boot 4 starter build (Java 17)
+    name: Spring Boot 4 starter build (Java 25)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -90,7 +92,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 25
           cache: maven
           cache-dependency-path: |
             bindings/java/pom.xml

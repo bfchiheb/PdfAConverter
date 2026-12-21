@@ -29,14 +29,15 @@ This is an early-stage project. Before relying on it in production, review these
 - **Supported conversion levels:** PDF/A-1b, PDF/A-2b, and PDF/A-3b. Ghostscript cannot produce accessible (a) or Unicode (u) conformance levels; requesting other levels is rejected with a clear error.
 - **No built-in validation:** the library is conversion-focused and does not ship a PDF/A validator. Use an external validation tool if you need formal conformance certification.
 - **Metadata extraction:** metadata is read from the PDF Info dictionary and XMP metadata when present. Fields absent from the source PDF remain unavailable (`null` / `None`).
-- **Platform testing:** CI tests the Java wrapper on all supported platforms with JDK 11, 17, 21, and 25. The Spring Boot 4 starter is tested on all supported platforms with JDK 17, 21, and 25 against Spring Boot `4.2.1`; backward compatibility with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` is verified on Linux x86-64 with JDK 17, 21, and 25.
+- **Platform testing:** CI builds, packages, and generates Javadoc with JDK 25. Runtime tests cover the Java wrapper on all supported platforms with JDK 11, 17, 21, and 25. The Spring Boot 4 starter is tested on all supported platforms with JDK 17, 21, and 25 against Spring Boot `4.2.1`; backward compatibility with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` is verified on Linux x86-64 with JDK 17, 21, and 25.
 
 ## Requirements
 
 - **Rust:** 1.70 or newer (install via [rustup](https://rustup.rs/)).
 - **Ghostscript:** required for conversion. Tested with Ghostscript 10.x, including its ICC profiles.
-- **Java (core library):** JDK 11 or newer and Maven 3.8+.
-- **Java (Spring Boot starter):** JDK 17 or newer (including JDK 25) and Spring Boot 4.x with Maven 3.8+.
+- **Runtime Java (core library):** JDK 11 or newer and Maven 3.8+.
+- **Runtime Java (Spring Boot starter):** JDK 17 or newer (including JDK 25) and Spring Boot 4.x with Maven 3.8+.
+- **Build JDK:** JDK 25 with Maven 3.8+. Compilation uses `--release 11` for the core Java binding and examples and `--release 17` for the Spring Boot starter and example, so published bytecode retains the runtime targets above.
 
 ### Native access on JDK 24+
 
@@ -111,6 +112,10 @@ The MIT license of this project applies only to this project's own source code a
 
 ## Building from Source
 
+The project build uses JDK 25. Published artifacts target Java 11 for the core
+library and Java 17 for the Spring Boot starter/example; the runtime JDK
+matrix above verifies older runtimes.
+
 ### Rust workspace
 
 ```bash
@@ -160,7 +165,7 @@ mvn -q compile exec:java \
 
 ### Spring Boot 4 starter
 
-With the core library installed locally, build and install the starter (requires JDK 17+):
+With the core library installed locally, build and install the starter with JDK 25 (published bytecode targets Java 17+):
 
 ```bash
 cd bindings/spring-boot-starter

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Java 25 build/toolchain migration: CI, packaging, and Javadoc now run on JDK 25 while `maven.compiler.release` keeps core artifacts on Java 11 and starter/example artifacts on Java 17.
 - Upgraded JNA from `5.14.0` to `5.19.1` and added an actionable `PdfAException` when JDK native access is denied.
 - Migrated the Spring Boot starter and example to Spring Boot `4.2.1` (Spring Framework `7.1.1`). Spring Boot dependencies are now `provided` so the consuming application's Boot BOM controls runtime versions; the released `0.1.0` starter remains the Spring Boot 3 line.
 - Bumped development artifacts and examples to `0.2.0-SNAPSHOT` after the `0.1.0` release.

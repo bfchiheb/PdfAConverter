@@ -161,7 +161,8 @@ Prerequisites:
 
 - Rust 1.70+ (`rustup`)
 - Ghostscript 10.x on `PATH` with its ICC profiles
-- JDK 11+ and Maven 3.8+ for Java work
+- JDK 25 and Maven 3.8+ for Java builds; the core targets Java 11 and the
+  Spring Boot starter targets Java 17 via `maven.compiler.release`
 
 Commands:
 
@@ -198,7 +199,8 @@ CI runs on `develop`, `main`, and pull requests:
 - Rust unit and integration tests
 - Java wrapper tests
 - Java integration tests
-- Spring Boot 4 starter tests on JDK 17; built starter compatibility example on JDK 17, 21, and 25 against the latest Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` patch releases
+- CI builds, packages, and generates Javadoc with JDK 25 while targeting Java 11 for the core and Java 17 for the starter/example
+- Spring Boot 4 starter tests on JDK 25; built starter compatibility example on JDK 17, 21, and 25 against the latest Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` patch releases
 - Cross-platform native builds and Java/starter tests on Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64 across JDK 11/17/21/25 (starter on 17/21/25)
 - Linux glibc baseline check (<= 2.28) and distro smoke tests (AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, Ubuntu 22.04/24.04)
 - Tag-driven Maven Central release workflow with signed artifacts, GitHub Release CLI/native assets, and clean-project consumption verification
