@@ -13,7 +13,7 @@ A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-li
 - Backend-agnostic Rust core API (`pdfa-core`).
 - Command-line tool (`pdfa`) with `convert` and `info` commands.
 - Stable C ABI (`pdfa-ffi`) for native integration.
-- Java 11+ wrapper using JNA with a builder-style API.
+- Java 11+ wrapper using JNA with a builder-style API, supporting JDK 25 native-access restrictions.
 - Prebuilt native libraries for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64, assembled into the Java JAR by CI.
 - Optional Spring Boot 4 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` properties, auto-configuration, and converter lifecycle management (Java 17+).
 
@@ -29,14 +29,26 @@ This is an early-stage project. Before relying on it in production, review these
 - **Supported conversion levels:** PDF/A-1b, PDF/A-2b, and PDF/A-3b. Ghostscript cannot produce accessible (a) or Unicode (u) conformance levels; requesting other levels is rejected with a clear error.
 - **No built-in validation:** the library is conversion-focused and does not ship a PDF/A validator. Use an external validation tool if you need formal conformance certification.
 - **Metadata extraction:** metadata is read from the PDF Info dictionary and XMP metadata when present. Fields absent from the source PDF remain unavailable (`null` / `None`).
-- **Platform testing:** CI tests the Java wrapper on all supported platforms with JDK 11, 17, and 21. The Spring Boot 4 starter is tested on all supported platforms with JDK 17 and 21 against Spring Boot `4.2.1`; backward compatibility with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` is verified on Linux x86-64 with JDK 17 and 21.
+- **Platform testing:** CI tests the Java wrapper on all supported platforms with JDK 11, 17, 21, and 25. The Spring Boot 4 starter is tested on all supported platforms with JDK 17, 21, and 25 against Spring Boot `4.2.1`; backward compatibility with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` is verified on Linux x86-64 with JDK 17, 21, and 25.
 
 ## Requirements
 
 - **Rust:** 1.70 or newer (install via [rustup](https://rustup.rs/)).
 - **Ghostscript:** required for conversion. Tested with Ghostscript 10.x, including its ICC profiles.
 - **Java (core library):** JDK 11 or newer and Maven 3.8+.
-- **Java (Spring Boot starter):** JDK 17 or newer and Spring Boot 4.x with Maven 3.8+.
+- **Java (Spring Boot starter):** JDK 17 or newer (including JDK 25) and Spring Boot 4.x with Maven 3.8+.
+
+### Native access on JDK 24+
+
+`pdfa-converter` loads its bundled Rust native library through JNA. JDK 24 introduced warnings for restricted native access (JEP 472); future JDKs will deny native access unless the application opts in. This applies to all JNI, JNA, and Foreign Function & Memory applications, but native access remains supported when enabled explicitly.
+
+For class-path applications, start the JVM with:
+
+```bash
+java --enable-native-access=ALL-UNNAMED -cp ... your.Main
+```
+
+For executable JARs, add `Enable-Native-Access: ALL-UNNAMED` to `META-INF/MANIFEST.MF` instead; the Spring Boot example configures this in `maven-jar-plugin`. Applications using the module path can grant access only to JNA with `--enable-native-access=com.sun.jna`. JDK 17+ accepts `--enable-native-access`, so the same launch configuration works across JDK 17–25; JDK 11–23 work without it. The project's Maven profiles add the option automatically to tests and the Spring Boot example when running on JDK 24+.
 
 ## Platform Support
 
@@ -48,14 +60,14 @@ This is an early-stage project. Before relying on it in production, review these
 | macOS | Apple Silicon (ARM64) | `darwin-aarch64/libpdfa_ffi.dylib` |
 | Windows | x86-64 | `win32-x86-64/pdfa_ffi.dll` |
 
-Linux binaries target glibc 2.28+ and are built in CI inside `manylinux_2_28` containers (x86-64 and ARM64). CI also smoke-tests loading the bundled JAR library on AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, and Ubuntu 22.04/24.04. The cross-platform workflow builds each native library on its native runner, tests the Java wrapper across JDK 11/17/21 and the Spring Boot 4 starter across JDK 17/21, and assembles an all-platform JAR as a CI artifact.
+Linux binaries target glibc 2.28+ and are built in CI inside `manylinux_2_28` containers (x86-64 and ARM64). CI also smoke-tests loading the bundled JAR library on AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, and Ubuntu 22.04/24.04. The cross-platform workflow builds each native library on its native runner, tests the Java wrapper across JDK 11/17/21/25 and the Spring Boot 4 starter across JDK 17/21/25, and assembles an all-platform JAR as a CI artifact.
 
 ### Verified support matrix
 
 | Component | Java | Spring Boot | Tested platforms |
 |---|---|---|---|
-| `pdfa-converter` | 11, 17, 21 | — | Linux x86-64/ARM64, macOS Intel/Apple Silicon, Windows x86-64 |
-| `pdfa-converter-spring-boot-starter` | 17, 21 | 4.0.x, 4.1.x, 4.2.x (latest patch; built with 4.2.1) | Linux x86-64 compatibility CI; all supported platforms with 4.2.1 |
+| `pdfa-converter` | 11, 17, 21, 25 | — | Linux x86-64/ARM64, macOS Intel/Apple Silicon, Windows x86-64 |
+| `pdfa-converter-spring-boot-starter` | 17, 21, 25 | 4.0.x, 4.1.x, 4.2.x (latest patch; built with 4.2.1) | Linux x86-64 compatibility CI; all supported platforms with 4.2.1 |
 
 ## Installation
 

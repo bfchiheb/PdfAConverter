@@ -4,7 +4,7 @@ Spring Boot 4 auto-configuration for the `pdfa-converter` Java library.
 
 ## Requirements
 
-- Java 17 or newer (tested with 17 and 21; Spring Boot 4 requirement)
+- Java 17 or newer (tested with 17, 21, and 25; Spring Boot 4 requirement)
 - Spring Boot 4.x
 - The core `pdfa-converter` library (`0.2.0-SNAPSHOT` in this repository)
 - Ghostscript installed on `PATH` or configured with `pdfaconverter.ghostscript-path`
@@ -40,6 +40,14 @@ available from this repository as `0.2.0-SNAPSHOT`:
 
 Spring Boot dependencies are `provided`, so the consuming application's Spring
 Boot parent or BOM controls the runtime versions.
+
+### Native access on JDK 24+
+
+The core library uses JNA to load its native library. On JDK 24 and later, launch
+the application with `--enable-native-access=ALL-UNNAMED`; for executable JARs,
+add `Enable-Native-Access: ALL-UNNAMED` to the manifest. The Spring Boot example
+configures both automatically. The option is recognized on JDK 17+, so the same
+launch configuration works across JDK 17–25; JDK 11–23 do not require it.
 
 ## Configuration
 

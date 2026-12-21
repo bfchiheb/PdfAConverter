@@ -203,4 +203,16 @@ class PdfAConverterTest {
             assertNotNull(converter);
         }
     }
+
+    @Test
+    void testDetectsNativeAccessDenialInCauseChain() {
+        Exception denied = new Exception("wrapper",
+            new IllegalCallerException("Illegal native access from an unnamed module"));
+
+        assertTrue(PdfAConverter.isNativeAccessDenied(denied));
+        assertTrue(PdfAConverter.isNativeAccessDenied(
+            new Exception("Restricted methods will be blocked")));
+        assertFalse(PdfAConverter.isNativeAccessDenied(
+            new Exception("Failed to load native library")));
+    }
 }

@@ -18,6 +18,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <pdfa-converter.version>0.2.0-SNAPSHOT</pdfa-converter.version>
         <junit.version>5.10.2</junit.version>
+        <surefire.argLine></surefire.argLine>
     </properties>
 
     <dependencies>
@@ -41,7 +42,22 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
+                <configuration>
+                    <argLine>${surefire.argLine}</argLine>
+                </configuration>
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>java24-native-access</id>
+            <activation>
+                <jdk>[24,)</jdk>
+            </activation>
+            <properties>
+                <surefire.argLine>--enable-native-access=ALL-UNNAMED</surefire.argLine>
+            </properties>
+        </profile>
+    </profiles>
 </project>

@@ -247,6 +247,9 @@ jobs:
           - platform: linux-x86-64
             os: ubuntu-22.04
             java: '21'
+          - platform: linux-x86-64
+            os: ubuntu-22.04
+            java: '25'
           - platform: linux-aarch64
             os: ubuntu-22.04-arm
             java: '11'
@@ -256,6 +259,9 @@ jobs:
           - platform: linux-aarch64
             os: ubuntu-22.04-arm
             java: '21'
+          - platform: linux-aarch64
+            os: ubuntu-22.04-arm
+            java: '25'
           - platform: darwin-x86-64
             os: macos-15-intel
             java: '11'
@@ -265,6 +271,9 @@ jobs:
           - platform: darwin-x86-64
             os: macos-15-intel
             java: '21'
+          - platform: darwin-x86-64
+            os: macos-15-intel
+            java: '25'
           - platform: darwin-aarch64
             os: macos-15
             java: '11'
@@ -274,6 +283,9 @@ jobs:
           - platform: darwin-aarch64
             os: macos-15
             java: '21'
+          - platform: darwin-aarch64
+            os: macos-15
+            java: '25'
           - platform: win32-x86-64
             os: windows-2022
             java: '11'
@@ -283,6 +295,9 @@ jobs:
           - platform: win32-x86-64
             os: windows-2022
             java: '21'
+          - platform: win32-x86-64
+            os: windows-2022
+            java: '25'
     steps:
       - uses: actions/checkout@v7
 

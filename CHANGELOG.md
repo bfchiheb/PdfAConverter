@@ -9,13 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Java 25 support across the Java wrapper, Spring Boot starter, cross-platform CI matrix, and starter compatibility matrix.
+- JDK 24+ native-access opt-in for JNA tests and examples, including a manifest `Enable-Native-Access: ALL-UNNAMED` entry in the packaged Spring Boot example JAR.
 - Spring Boot 4 starter CI compatibility matrix that consumes the built starter with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`, verifying resolved Spring Framework 7 dependencies.
 
 ### Changed
 
+- Upgraded JNA from `5.14.0` to `5.19.1` and added an actionable `PdfAException` when JDK native access is denied.
 - Migrated the Spring Boot starter and example to Spring Boot `4.2.1` (Spring Framework `7.1.1`). Spring Boot dependencies are now `provided` so the consuming application's Boot BOM controls runtime versions; the released `0.1.0` starter remains the Spring Boot 3 line.
 - Bumped development artifacts and examples to `0.2.0-SNAPSHOT` after the `0.1.0` release.
-
 
 ### Fixed
 

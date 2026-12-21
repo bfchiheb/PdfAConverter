@@ -45,11 +45,12 @@
         <maven.compiler.source>11</maven.compiler.source>
         <maven.compiler.target>11</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <jna.version>5.14.0</jna.version>
+        <jna.version>5.19.1</jna.version>
         <junit.version>5.10.2</junit.version>
         <pdfa.native.platform>unsupported</pdfa.native.platform>
         <pdfa.native.library>__unsupported__</pdfa.native.library>
         <pdfa.native.bundle.dir>${project.build.directory}/native-resources</pdfa.native.bundle.dir>
+        <surefire.argLine></surefire.argLine>
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
@@ -96,6 +97,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
+                <configuration>
+                    <argLine>${surefire.argLine}</argLine>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -130,6 +134,15 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>java24-native-access</id>
+            <activation>
+                <jdk>[24,)</jdk>
+            </activation>
+            <properties>
+                <surefire.argLine>--enable-native-access=ALL-UNNAMED</surefire.argLine>
+            </properties>
+        </profile>
         <profile>
             <id>native-linux-x86-64</id>
             <activation>

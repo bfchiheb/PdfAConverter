@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -15,6 +16,11 @@ import java.util.Objects;
  *
  * <p>Instances are created with {@link #builder()}. A converter holds a native
  * resource and should be closed with a {@code try}-with-resources block.
+ *
+ * <p>On JDK 24 and later the JVM restricts native library loading by default
+ * (JEP 472). Applications using this class on the class path should launch
+ * with {@code --enable-native-access=ALL-UNNAMED}; executable JARs can use the
+ * {@code Enable-Native-Access: ALL-UNNAMED} manifest attribute instead.
  *
  * <p>Instances are thread-safe: operations are synchronized and serialized.
  * {@link #close()} is idempotent and waits for any in-progress operation. Any
@@ -37,9 +43,36 @@ public final class PdfAConverter implements AutoCloseable {
                     + System.getProperty("os.name") + " ("
                     + System.getProperty("os.arch") + "). Ensure a matching native library "
                     + "is bundled in the JAR or available on java.library.path.", e);
+            } catch (LinkageError | RuntimeException e) {
+                if (isNativeAccessDenied(e)) {
+                    throw new PdfAException("Native access is disabled for the PDF/A converter. "
+                        + "Start the JVM with --enable-native-access=ALL-UNNAMED or add the "
+                        + "Enable-Native-Access: ALL-UNNAMED manifest attribute to an executable JAR.",
+                        e);
+                }
+                throw e;
             }
         }
         return NATIVE;
+    }
+
+    static boolean isNativeAccessDenied(Throwable failure) {
+        Throwable current = failure;
+        while (current != null) {
+            if (current instanceof IllegalCallerException) {
+                return true;
+            }
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toLowerCase(Locale.ROOT);
+                if (normalized.contains("native access")
+                    || normalized.contains("restricted method")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     /**
