@@ -13,7 +13,7 @@
 
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-example</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>PDF/A Converter Spring Boot Example</name>
@@ -21,7 +21,7 @@
 
     <properties>
         <java.version>17</java.version>
-        <pdfa-converter.version>0.1.0-SNAPSHOT</pdfa-converter.version>
+        <pdfa-converter.version>0.2.0-SNAPSHOT</pdfa-converter.version>
     </properties>
 
     <dependencies>
