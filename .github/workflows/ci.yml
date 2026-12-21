@@ -74,13 +74,9 @@ jobs:
         run: mvn -B test
         working-directory: examples/java-integration
 
-  spring-boot-starter:
-    name: Spring Boot 3 starter (Java ${{ matrix.java }})
+  spring-boot-starter-build:
+    name: Spring Boot 4 starter build (Java 17)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        java: [17, 21]
     steps:
       - uses: actions/checkout@v7
 
@@ -94,12 +90,11 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
+          java-version: 17
           cache: maven
           cache-dependency-path: |
             bindings/java/pom.xml
             bindings/spring-boot-starter/pom.xml
-            examples/spring-boot-basic/pom.xml
 
       - name: Build native library
         run: cargo build --release -p pdfa-ffi
@@ -116,8 +111,106 @@ jobs:
         run: mvn -B install -DskipTests
         working-directory: bindings/spring-boot-starter
 
-      - name: Run Spring Boot example
-        run: >-
-          mvn -B -q spring-boot:run
-          -Dspring-boot.run.arguments="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/spring-boot-example.pdf"
+      - name: Stage locally installed artifacts
+        run: |
+          mkdir -p target/local-m2/tn/technes
+          cp -R /home/runner/.m2/repository/tn/technes/. target/local-m2/tn/technes/
+
+      - name: Upload locally installed artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdfa-converter-local-m2
+          path: target/local-m2
+          if-no-files-found: error
+
+  spring-boot-compatibility:
+    name: Spring Boot ${{ matrix.boot-line }} compatibility (Java ${{ matrix.java }})
+    needs: spring-boot-starter-build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        boot-line: ['4.0', '4.1', '4.2']
+        java: [17, 21]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Ghostscript
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+          cache-dependency-path: examples/spring-boot-basic/pom.xml
+
+      - name: Download locally installed artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: pdfa-converter-local-m2
+          path: /home/runner/.m2/repository
+
+      - name: Resolve latest Spring Boot patch
+        id: boot
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(curl -fsSL \
+            https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-starter-parent/maven-metadata.xml \
+            | python3 -c 'import re, sys
+          line = sys.argv[1]
+          versions = re.findall(r"<version>([^<]+)</version>", sys.stdin.read())
+          matches = [v for v in versions if re.fullmatch(re.escape(line) + r"\.[0-9]+", v)]
+          if not matches:
+              raise SystemExit(f"No stable Spring Boot {line}.x release found")
+          print(max(matches, key=lambda v: tuple(map(int, v.split(".")))))
+          ' '${{ matrix.boot-line }}')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Spring Boot ${{ matrix.boot-line }}.x -> $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Point example at resolved Spring Boot version
         working-directory: examples/spring-boot-basic
+        env:
+          BOOT_VERSION: ${{ steps.boot.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["BOOT_VERSION"]
+          pom = Path("pom.xml")
+          text = pom.read_text()
+          pattern = (
+              r"(<parent>\s*"
+              r"<groupId>org\.springframework\.boot</groupId>\s*"
+              r"<artifactId>spring-boot-starter-parent</artifactId>\s*"
+              r"<version>)[^<]+(</version>)"
+          )
+          updated, count = re.subn(pattern, rf"\g<1>{version}\g<2>", text, count=1)
+          if count != 1:
+              raise SystemExit("Could not update Spring Boot parent in example POM")
+          pom.write_text(updated)
+          print(f"Using Spring Boot {version}")
+          PY
+
+      - name: Verify consumer dependency resolution
+        working-directory: examples/spring-boot-basic
+        env:
+          BOOT_VERSION: ${{ steps.boot.outputs.version }}
+        run: |
+          set -euo pipefail
+          mvn -B dependency:tree \
+            -Dincludes=org.springframework.boot:spring-boot,org.springframework:spring-core \
+            -Dscope=runtime | tee dependency-tree.txt
+          grep -F "org.springframework.boot:spring-boot:jar:${BOOT_VERSION}:compile" dependency-tree.txt
+          grep -E "org\.springframework:spring-core:jar:7\." dependency-tree.txt
+
+      - name: Run Spring Boot example
+        working-directory: examples/spring-boot-basic
+        run: |
+          mvn -B -q spring-boot:run -Dspring-boot.run.arguments="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/spring-boot-${{ matrix.boot-line }}-example.pdf"
+          test -s "$RUNNER_TEMP/spring-boot-${{ matrix.boot-line }}-example.pdf"

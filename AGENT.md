@@ -32,7 +32,7 @@ pdfa/
 │   └── pdfa-cli/           # `pdfa` command-line tool
 ├── bindings/
 │   ├── java/               # JNA-based Java wrapper
-│   └── spring-boot-starter/ # Optional Spring Boot 3 auto-configuration (Java 17+)
+│   └── spring-boot-starter/ # Optional Spring Boot 4 auto-configuration (Java 17+)
 ├── examples/
 │   ├── java-integration/   # Java integration tests
 │   ├── java-basic/         # Runnable Java example
@@ -102,11 +102,15 @@ pdfa/
   assembles an all-platform JAR via `bindings/java/target/native-resources`
   (overridable with `-Dpdfa.native.bundle.dir`).
 
-### Spring Boot 3 starter
+### Spring Boot 4 starter
 
 - Optional module `bindings/spring-boot-starter` with artifactId
-  `pdfa-converter-spring-boot-starter`; targets Spring Boot 3.x and Java 17+
-  while the core Java library remains Java 11+.
+  `pdfa-converter-spring-boot-starter`; built against Spring Boot `4.2.1` and
+  targeting Java 17+ while the core Java library remains Java 11+.
+- CI consumes the built starter against the latest patch releases of Spring Boot
+  `4.0.x`, `4.1.x`, and `4.2.x` to verify backward compatibility.
+- Spring Boot dependencies are `provided` so the consuming application's Boot
+  BOM controls runtime versions.
 - `PdfAProperties` (`@ConfigurationProperties(prefix = "pdfaconverter")`) supports
   relaxed binding for level (`1b`/`2b`/`3b`), embed-fonts, compress,
   color-profile, metadata, and ghostscript-path.
@@ -190,7 +194,7 @@ CI runs on `develop`, `main`, and pull requests:
 - Rust unit and integration tests
 - Java wrapper tests
 - Java integration tests
-- Spring Boot 3 starter tests and example on JDK 17 and 21
+- Spring Boot 4 starter tests on JDK 17; built starter compatibility example on JDK 17 and 21 against the latest Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` patch releases
 - Cross-platform native builds and Java/starter tests on Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64 across JDK 11/17/21 (starter on 17/21)
 - Linux glibc baseline check (<= 2.28) and distro smoke tests (AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, Ubuntu 22.04/24.04)
 - Tag-driven Maven Central release workflow with signed artifacts, GitHub Release CLI/native assets, and clean-project consumption verification
@@ -220,7 +224,7 @@ where relevant.
 - Linux native libraries target glibc 2.28+ (built in `manylinux_2_28` containers); supported platform/JDK matrix is enforced by cross-platform CI.
 - Publishing release `0.1.0` requires verified `tn.technes` namespace ownership, repository release secrets (GPG key, Central Portal token), and GitHub Pages enabled for API docs.
 - In-memory (byte/blob) conversion buffers the full input and output PDFs in memory; use the file-based API for very large documents.
-- Spring Boot starter supports Spring Boot 3.x / Java 17+ only; Spring Boot 2.x is not supported.
+- Spring Boot starter supports Spring Boot 4.x / Java 17+; Spring Boot 3 is supported only by the legacy `0.1.0` starter, and Spring Boot 2.x is not supported.
 - Ghostscript backend supports conversion to PDF/A-1b, PDF/A-2b, and
   PDF/A-3b only.
 

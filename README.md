@@ -2,7 +2,7 @@
 
 A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-line interface, and a JNA-based Java library.
 
-> **Current release: 0.1.0.** The Java library and Spring Boot 3 starter are published to Maven Central. The project remains pre-1.0, so APIs and native ABI may still evolve in later releases.
+> **Current release: 0.1.0.** The Java library and Spring Boot 3 starter are published to Maven Central. Spring Boot 4 support is under development for the `0.2.0-SNAPSHOT` line. The project remains pre-1.0, so APIs and native ABI may still evolve in later releases.
 
 ## Features
 
@@ -15,28 +15,28 @@ A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-li
 - Stable C ABI (`pdfa-ffi`) for native integration.
 - Java 11+ wrapper using JNA with a builder-style API.
 - Prebuilt native libraries for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64, assembled into the Java JAR by CI.
-- Optional Spring Boot 3 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` properties, auto-configuration, and converter lifecycle management (Java 17+).
+- Optional Spring Boot 4 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` properties, auto-configuration, and converter lifecycle management (Java 17+).
 
 ## Project Status and Known Limitations
 
 This is an early-stage project. Before relying on it in production, review these current limitations:
 
-- **Maven Central:** core library and Spring Boot starter version `0.1.0` are available from Maven Central. Snapshot builds are not published.
-- **Spring Boot starter:** targets Spring Boot 3.x and requires Java 17+. The core Java library remains Java 11 compatible.
+- **Maven Central:** core library and Spring Boot 3 starter version `0.1.0` are available from Maven Central. Snapshot builds are not published.
+- **Spring Boot starter:** targets Spring Boot 4.x and requires Java 17+. It is built against Spring Boot `4.2.1` and CI verifies backward compatibility with the latest patch releases of `4.0.x`, `4.1.x`, and `4.2.x`. The core Java library remains Java 11 compatible; use starter `0.1.0` only with Spring Boot 3.
 - **Java native library:** supported targets are Linux x86-64, Linux ARM64, macOS Intel, macOS Apple Silicon, and Windows x86-64. CI builds and bundles all five libraries into the release JAR. Local Maven builds bundle the current platform's `cargo build` output. On other platforms, provide `libpdfa_ffi` on `java.library.path`.
 - **Linux glibc baseline:** Linux native libraries are built in `manylinux_2_28` containers and require glibc 2.28 or newer (verified by `scripts/check-glibc-baseline.sh`), covering RHEL/AlmaLinux/Rocky/Oracle Linux 8+, Ubuntu 20.04+, Debian 10+, and Amazon Linux 2023.
 - **Ghostscript dependency:** Ghostscript (`gs`) must be installed and available on `PATH`, or supplied explicitly (Rust: `with_ghostscript_path`, CLI: `--ghostscript-path`, Java: `PdfAConverter.Builder.ghostscriptPath(Path)`). An ICC profile is required for the PDF/A output intent; an sRGB profile is auto-detected from standard Ghostscript/system locations, or configured via `color_profile`.
 - **Supported conversion levels:** PDF/A-1b, PDF/A-2b, and PDF/A-3b. Ghostscript cannot produce accessible (a) or Unicode (u) conformance levels; requesting other levels is rejected with a clear error.
 - **No built-in validation:** the library is conversion-focused and does not ship a PDF/A validator. Use an external validation tool if you need formal conformance certification.
 - **Metadata extraction:** metadata is read from the PDF Info dictionary and XMP metadata when present. Fields absent from the source PDF remain unavailable (`null` / `None`).
-- **Platform testing:** CI tests the Java wrapper on all supported platforms with JDK 11, 17, and 21, and the Spring Boot starter with JDK 17 and 21.
+- **Platform testing:** CI tests the Java wrapper on all supported platforms with JDK 11, 17, and 21. The Spring Boot 4 starter is tested on all supported platforms with JDK 17 and 21 against Spring Boot `4.2.1`; backward compatibility with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` is verified on Linux x86-64 with JDK 17 and 21.
 
 ## Requirements
 
 - **Rust:** 1.70 or newer (install via [rustup](https://rustup.rs/)).
 - **Ghostscript:** required for conversion. Tested with Ghostscript 10.x, including its ICC profiles.
 - **Java (core library):** JDK 11 or newer and Maven 3.8+.
-- **Java (Spring Boot starter):** JDK 17 or newer and Spring Boot 3.x with Maven 3.8+.
+- **Java (Spring Boot starter):** JDK 17 or newer and Spring Boot 4.x with Maven 3.8+.
 
 ## Platform Support
 
@@ -48,20 +48,20 @@ This is an early-stage project. Before relying on it in production, review these
 | macOS | Apple Silicon (ARM64) | `darwin-aarch64/libpdfa_ffi.dylib` |
 | Windows | x86-64 | `win32-x86-64/pdfa_ffi.dll` |
 
-Linux binaries target glibc 2.28+ and are built in CI inside `manylinux_2_28` containers (x86-64 and ARM64). CI also smoke-tests loading the bundled JAR library on AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, and Ubuntu 22.04/24.04. The cross-platform workflow builds each native library on its native runner, tests the Java wrapper and Spring Boot starter across JDK 11/17/21, and assembles an all-platform JAR as a CI artifact.
+Linux binaries target glibc 2.28+ and are built in CI inside `manylinux_2_28` containers (x86-64 and ARM64). CI also smoke-tests loading the bundled JAR library on AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, and Ubuntu 22.04/24.04. The cross-platform workflow builds each native library on its native runner, tests the Java wrapper across JDK 11/17/21 and the Spring Boot 4 starter across JDK 17/21, and assembles an all-platform JAR as a CI artifact.
 
 ### Verified support matrix
 
 | Component | Java | Spring Boot | Tested platforms |
 |---|---|---|---|
 | `pdfa-converter` | 11, 17, 21 | — | Linux x86-64/ARM64, macOS Intel/Apple Silicon, Windows x86-64 |
-| `pdfa-converter-spring-boot-starter` | 17, 21 | 3.x (tested with 3.5.16) | Linux x86-64/ARM64, macOS Intel/Apple Silicon, Windows x86-64 |
+| `pdfa-converter-spring-boot-starter` | 17, 21 | 4.0.x, 4.1.x, 4.2.x (latest patch; built with 4.2.1) | Linux x86-64 compatibility CI; all supported platforms with 4.2.1 |
 
 ## Installation
 
-### Maven Central
+### Maven Central and development snapshots
 
-Core Java library:
+Core Java library (available now):
 
 ```xml
 <dependency>
@@ -71,13 +71,13 @@ Core Java library:
 </dependency>
 ```
 
-Spring Boot 3 starter (includes the core library transitively):
+Spring Boot 4 starter (includes the core library transitively; `0.2.0-SNAPSHOT`, not yet published to Maven Central):
 
 ```xml
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -146,7 +146,7 @@ mvn -q compile exec:java \
   -Dexec.args="../java-integration/src/test/resources/complex-test.pdf /tmp/converted.pdf 2b"
 ```
 
-### Spring Boot 3 starter
+### Spring Boot 4 starter
 
 With the core library installed locally, build and install the starter (requires JDK 17+):
 
@@ -228,15 +228,15 @@ The same capability is available from Rust as `Converter::convert_bytes(&[u8])` 
 - Null arguments throw `NullPointerException`; operations after `close()` throw `IllegalStateException`.
 - `close()` is idempotent. Converter instances are thread-safe, with operations serialized per instance.
 
-### Spring Boot 3
+### Spring Boot 4
 
-The optional starter auto-configures a `PdfAConverter` bean from `pdfaconverter.*` properties and calls its `close()` method when the application context shuts down. It requires Java 17+ and Spring Boot 3.x.
+The optional starter auto-configures a `PdfAConverter` bean from `pdfaconverter.*` properties and calls its `close()` method when the application context shuts down. It requires Java 17+ and Spring Boot 4.x. The starter is built against Spring Boot `4.2.1`; CI verifies backward compatibility by consuming the built artifact with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`. Spring Boot dependencies are `provided`, so the application's Boot BOM controls the runtime versions. Compatibility does not extend security support to older Boot lines; upgrade Spring Boot for upstream fixes.
 
 ```xml
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -328,11 +328,11 @@ Releases are tag-driven through `.github/workflows/release.yml`: pushing a `v*` 
 │   └── check-native-load.py     # Loads a native library as a compatibility smoke test
 ├── bindings/
 │   ├── java/                    # JNA-based Java wrapper
-│   └── spring-boot-starter/     # Optional Spring Boot 3 auto-configuration
+│   └── spring-boot-starter/     # Optional Spring Boot 4 auto-configuration
 ├── examples/
 │   ├── java-basic/              # Runnable Java conversion example
 │   ├── java-integration/        # Java integration test project
-│   └── spring-boot-basic/       # Runnable Spring Boot 3 starter example
+│   └── spring-boot-basic/       # Runnable Spring Boot 4 starter example
 ├── RELEASING.md                 # Maven Central release process and secrets
 └── .github/workflows/           # CI, cross-platform packaging, and release workflows
 ```
