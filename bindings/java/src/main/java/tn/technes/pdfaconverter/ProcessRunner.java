@@ -49,7 +49,7 @@ final class ProcessRunner {
         try {
             process = new ProcessBuilder(command).start();
         } catch (IOException e) {
-            throw new PdfAException(
+            throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_FAILED,
                 "Failed to launch Ghostscript (" + command.get(0) + "): " + e.getMessage(), e);
         }
 
@@ -65,7 +65,8 @@ final class ProcessRunner {
             } catch (InterruptedException e) {
                 destroyTree(process, true);
                 Thread.currentThread().interrupt();
-                throw new PdfAException("Interrupted while waiting for Ghostscript", e);
+                throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_FAILED,
+                    "Interrupted while waiting for Ghostscript", e);
             }
 
             if (!finished) {
@@ -78,7 +79,8 @@ final class ProcessRunner {
                 } catch (InterruptedException e) {
                     destroyTree(process, true);
                     Thread.currentThread().interrupt();
-                    throw new PdfAException("Interrupted while stopping Ghostscript", e);
+                    throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_FAILED,
+                        "Interrupted while stopping Ghostscript", e);
                 }
                 awaitDrain(stdout);
                 awaitDrain(stderr);

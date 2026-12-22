@@ -24,23 +24,28 @@ final class OutputTransaction implements AutoCloseable {
         Path absoluteInput = input.toAbsolutePath().normalize();
         Path absoluteOutput = output.toAbsolutePath().normalize();
         if (absoluteOutput.getFileName() == null) {
-            throw new PdfAException("Output path has no file name: " + output);
+            throw new PdfAException(PdfAErrorCode.OUTPUT_NOT_WRITABLE,
+                "Output path has no file name: " + output);
         }
         Path directory = absoluteOutput.getParent();
         if (directory == null || !Files.isDirectory(directory)) {
-            throw new PdfAException("Output directory not writable: " + directory);
+            throw new PdfAException(PdfAErrorCode.OUTPUT_NOT_WRITABLE,
+                "Output directory not writable: " + directory);
         }
         if (Files.isDirectory(absoluteOutput)) {
-            throw new PdfAException("Output path is a directory: " + output);
+            throw new PdfAException(PdfAErrorCode.OUTPUT_NOT_WRITABLE,
+                "Output path is a directory: " + output);
         }
         if (sameFile(absoluteInput, absoluteOutput)) {
-            throw new PdfAException("Input and output paths must be different: " + output);
+            throw new PdfAException(PdfAErrorCode.CONFIGURATION,
+                "Input and output paths must be different: " + output);
         }
         try {
             Path staged = Files.createTempFile(directory, ".pdfa-output-", ".pdf");
             return new OutputTransaction(absoluteOutput, staged);
         } catch (IOException e) {
-            throw new PdfAException("Output directory not writable: " + directory + " (" + e.getMessage() + ")", e);
+            throw new PdfAException(PdfAErrorCode.OUTPUT_NOT_WRITABLE,
+                "Output directory not writable: " + directory + " (" + e.getMessage() + ")", e);
         }
     }
 
@@ -55,7 +60,8 @@ final class OutputTransaction implements AutoCloseable {
                 return inputReal.equals(outputReal);
             }
         } catch (IOException e) {
-            throw new PdfAException("Failed to resolve input/output paths: " + e.getMessage(), e);
+            throw new PdfAException(PdfAErrorCode.IO,
+                "Failed to resolve input/output paths: " + e.getMessage(), e);
         }
         return false;
     }
@@ -67,7 +73,7 @@ final class OutputTransaction implements AutoCloseable {
     void publish() {
         try {
             if (!Files.isRegularFile(staged) || Files.size(staged) == 0) {
-                throw new PdfAException(
+                throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_FAILED,
                     "Ghostscript reported success but the output file was not created or was empty");
             }
             preservePermissions();
@@ -79,7 +85,8 @@ final class OutputTransaction implements AutoCloseable {
             }
             published = true;
         } catch (IOException e) {
-            throw new PdfAException("Failed to publish converted output " + output + ": " + e.getMessage(), e);
+            throw new PdfAException(PdfAErrorCode.OUTPUT_NOT_WRITABLE,
+                "Failed to publish converted output " + output + ": " + e.getMessage(), e);
         }
     }
 

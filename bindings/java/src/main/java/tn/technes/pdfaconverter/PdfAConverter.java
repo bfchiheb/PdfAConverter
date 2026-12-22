@@ -352,21 +352,23 @@ public final class PdfAConverter implements AutoCloseable {
 
     private ConversionResult convertInternal(Path input, Path output) {
         if (!Files.isRegularFile(input)) {
-            throw new PdfAException("Input file not found: " + input);
+            throw new PdfAException(PdfAErrorCode.INPUT_NOT_FOUND, "Input file not found: " + input);
         }
         if (options.maxInputBytes > 0) {
             try {
                 long size = Files.size(input);
                 if (size > options.maxInputBytes) {
-                    throw new PdfAException("Input file exceeds configured limit of "
+                    throw new PdfAException(PdfAErrorCode.INPUT_TOO_LARGE,
+                        "Input file exceeds configured limit of "
                         + options.maxInputBytes + " bytes: " + size + " bytes");
                 }
             } catch (IOException e) {
-                throw new PdfAException("Failed to inspect input file size: " + e.getMessage(), e);
+                throw new PdfAException(PdfAErrorCode.IO,
+                    "Failed to inspect input file size: " + e.getMessage(), e);
             }
         }
         if (!options.level.isGhostscriptSupported()) {
-            throw new PdfAException(
+            throw new PdfAException(PdfAErrorCode.CONFIGURATION,
                 "The Ghostscript backend only supports PDF/A-1b, PDF/A-2b, and PDF/A-3b "
                     + "(requested " + options.level + ")");
         }
@@ -381,7 +383,8 @@ public final class PdfAConverter implements AutoCloseable {
                 Files.write(prefix, GhostscriptArguments.buildPdfaPrefix(icc)
                     .getBytes(StandardCharsets.UTF_8));
             } catch (IOException e) {
-                throw new PdfAException("Failed to stage Ghostscript prefix: " + e.getMessage(), e);
+                throw new PdfAException(PdfAErrorCode.IO,
+                    "Failed to stage Ghostscript prefix: " + e.getMessage(), e);
             }
 
             try (OutputTransaction transaction = OutputTransaction.open(input, output)) {
@@ -390,14 +393,15 @@ public final class PdfAConverter implements AutoCloseable {
                 ProcessRunner.Result result = ProcessRunner.run(
                     command, options.timeout, options.maxProcessOutputBytes);
                 if (result.timedOut) {
-                    throw new PdfAException(result.stderr);
+                    throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_TIMEOUT, result.stderr);
                 }
                 if (result.exitCode != 0) {
                     List<String> messages = GhostscriptMessages.meaningfulLines(result.stderr);
                     String detail = messages.isEmpty()
                         ? "Ghostscript exited with code " + result.exitCode
                         : String.join("; ", messages);
-                    throw new PdfAException("Conversion failed: " + detail);
+                    throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_FAILED,
+                        "Conversion failed: " + detail);
                 }
                 checkOutputLimit(transaction.stagedPath());
                 transaction.publish();
@@ -422,11 +426,13 @@ public final class PdfAConverter implements AutoCloseable {
         try {
             long size = Files.size(stagedOutput);
             if (size > options.maxOutputBytes) {
-                throw new PdfAException("Converted output exceeds configured limit of "
+                throw new PdfAException(PdfAErrorCode.OUTPUT_TOO_LARGE,
+                    "Converted output exceeds configured limit of "
                     + options.maxOutputBytes + " bytes: " + size + " bytes");
             }
         } catch (IOException e) {
-            throw new PdfAException("Failed to inspect converted output size: " + e.getMessage(), e);
+            throw new PdfAException(PdfAErrorCode.IO,
+                "Failed to inspect converted output size: " + e.getMessage(), e);
         }
     }
 
@@ -457,10 +463,12 @@ public final class PdfAConverter implements AutoCloseable {
         Path temporaryDirectory = null;
         try {
             if (input.length == 0) {
-                throw new PdfAException("Invalid PDF: Input PDF data is empty");
+                throw new PdfAException(PdfAErrorCode.INVALID_PDF,
+                    "Invalid PDF: Input PDF data is empty");
             }
             if (options.maxInputBytes > 0 && input.length > options.maxInputBytes) {
-                throw new PdfAException("Input PDF exceeds configured limit of "
+                throw new PdfAException(PdfAErrorCode.INPUT_TOO_LARGE,
+                    "Input PDF exceeds configured limit of "
                     + options.maxInputBytes + " bytes: " + input.length + " bytes");
             }
             try {
@@ -473,14 +481,17 @@ public final class PdfAConverter implements AutoCloseable {
                 try {
                     data = Files.readAllBytes(outputFile);
                 } catch (IOException e) {
-                    throw new PdfAException("Failed to read converted output: " + e.getMessage(), e);
+                    throw new PdfAException(PdfAErrorCode.IO,
+                        "Failed to read converted output: " + e.getMessage(), e);
                 }
                 if (data.length == 0) {
-                    throw new PdfAException("Conversion produced an empty output");
+                    throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_FAILED,
+                        "Conversion produced an empty output");
                 }
                 return new BlobConversionResult(data, result.warnings());
             } catch (IOException e) {
-                throw new PdfAException("Blob conversion I/O failed: " + e.getMessage(), e);
+                throw new PdfAException(PdfAErrorCode.IO,
+                    "Blob conversion I/O failed: " + e.getMessage(), e);
             }
         } finally {
             if (temporaryDirectory != null) {
@@ -507,6 +518,25 @@ public final class PdfAConverter implements AutoCloseable {
     /**
      * Reads metadata and basic information from a PDF file.
      *
+     * <p>This stateless operation does not require creating a converter, does
+     * not require Ghostscript, and is not affected by converter lifecycle.
+     *
+     * @param input path to the PDF
+     * @return information about the PDF
+     * @throws NullPointerException if {@code input} is {@code null}
+     * @throws PdfAException if information cannot be read
+     */
+    public static InfoResult readInfo(Path input) {
+        Objects.requireNonNull(input, "input");
+        if (!Files.isRegularFile(input)) {
+            throw new PdfAException(PdfAErrorCode.INPUT_NOT_FOUND, "Input file not found: " + input);
+        }
+        return PdfMetadataReader.read(input);
+    }
+
+    /**
+     * Reads metadata and basic information from a PDF file.
+     *
      * @param input path to the PDF
      * @return information about the PDF
      * @throws NullPointerException if {@code input} is {@code null}
@@ -517,10 +547,7 @@ public final class PdfAConverter implements AutoCloseable {
         Objects.requireNonNull(input, "input");
         enterOperation();
         try {
-            if (!Files.isRegularFile(input)) {
-                throw new PdfAException("Input file not found: " + input);
-            }
-            return PdfMetadataReader.read(input);
+            return readInfo(input);
         } finally {
             exitOperation();
         }

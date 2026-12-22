@@ -41,7 +41,8 @@ final class IccProfile {
         if (configured != null) {
             Path path = Path.of(configured);
             if (!Files.isRegularFile(path)) {
-                throw new PdfAException("ICC color profile not found: " + path);
+                throw new PdfAException(PdfAErrorCode.CONFIGURATION,
+                    "ICC color profile not found: " + path);
             }
             ParsedProfile parsed = inspect(path);
             String identifier = parsed.description;
@@ -64,7 +65,7 @@ final class IccProfile {
                 // A broken candidate in a lookup directory must not hide a valid one.
             }
         }
-        throw new PdfAException(
+        throw new PdfAException(PdfAErrorCode.CONFIGURATION,
             "No valid sRGB ICC profile found for PDF/A output intent. "
                 + "Install Ghostscript's ICC profiles or set colorProfile explicitly.");
     }
@@ -74,7 +75,8 @@ final class IccProfile {
             byte[] bytes = Files.readAllBytes(path);
             return parse(bytes, path);
         } catch (IOException e) {
-            throw new PdfAException("Failed to read ICC color profile " + path + ": " + e.getMessage(), e);
+            throw new PdfAException(PdfAErrorCode.IO,
+                "Failed to read ICC color profile " + path + ": " + e.getMessage(), e);
         }
     }
 
@@ -96,7 +98,7 @@ final class IccProfile {
             String description = parseDescription(bytes, (int) declaredSize);
             return new ParsedProfile(colorSpace, description);
         } catch (IllegalArgumentException e) {
-            throw new PdfAException(
+            throw new PdfAException(PdfAErrorCode.CONFIGURATION,
                 "Invalid ICC color profile " + path + ": " + e.getMessage(), e);
         }
     }

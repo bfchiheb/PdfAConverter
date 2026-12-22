@@ -30,7 +30,8 @@ final class GhostscriptLocator {
             if (Files.isRegularFile(configuredPath)) {
                 return configuredPath;
             }
-            throw new PdfAException("Configured Ghostscript executable not found: " + configuredPath);
+            throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_NOT_FOUND,
+                "Configured Ghostscript executable not found: " + configuredPath);
         }
 
         String envPath = System.getenv("GS_PATH");
@@ -52,7 +53,7 @@ final class GhostscriptLocator {
             }
         }
 
-        throw new PdfAException(
+        throw new PdfAException(PdfAErrorCode.GHOSTSCRIPT_NOT_FOUND,
             "Ghostscript executable not found. Install Ghostscript or configure ghostscriptPath.");
     }
 

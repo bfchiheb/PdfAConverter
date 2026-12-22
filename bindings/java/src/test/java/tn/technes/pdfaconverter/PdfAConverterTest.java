@@ -120,6 +120,13 @@ class PdfAConverterTest {
     }
 
     @Test
+    void testExceptionErrorCodes() {
+        assertEquals(PdfAErrorCode.UNKNOWN, new PdfAException("message").errorCode());
+        assertEquals(PdfAErrorCode.CONFIGURATION,
+            new PdfAException(PdfAErrorCode.CONFIGURATION, "bad config").errorCode());
+    }
+
+    @Test
     void testOperationsAfterCloseThrow() {
         PdfAConverter converter = PdfAConverter.builder().build();
         converter.close();
@@ -148,12 +155,15 @@ class PdfAConverterTest {
         Path input = tempDir.resolve("input.pdf");
         Files.write(input, new byte[]{1, 2, 3});
         try (PdfAConverter converter = PdfAConverter.builder().maxInputBytes(2).build()) {
-            PdfAException fileError = assertThrows(PdfAException.class,
-                () -> converter.convert(input, tempDir.resolve("output.pdf")));
-            assertTrue(fileError.getMessage().contains("Input file exceeds"), fileError.getMessage());
-            PdfAException blobError = assertThrows(PdfAException.class,
-                () -> converter.convert(new byte[]{1, 2, 3}));
-            assertTrue(blobError.getMessage().contains("Input PDF exceeds"), blobError.getMessage());
+            assertEquals(PdfAErrorCode.INPUT_TOO_LARGE,
+                assertThrows(PdfAException.class,
+                    () -> converter.convert(input, tempDir.resolve("output.pdf"))).errorCode());
+            assertEquals(PdfAErrorCode.INPUT_TOO_LARGE,
+                assertThrows(PdfAException.class,
+                    () -> converter.convert(new byte[]{1, 2, 3})).errorCode());
+            assertTrue(assertThrows(PdfAException.class,
+                () -> converter.convert(input, tempDir.resolve("output.pdf")))
+                .getMessage().contains("Input file exceeds"));
         }
     }
 
@@ -166,6 +176,7 @@ class PdfAConverterTest {
             .build()) {
             PdfAException error = assertThrows(PdfAException.class,
                 () -> converter.convert(input, tempDir.resolve("output.pdf")));
+            assertEquals(PdfAErrorCode.CONFIGURATION, error.errorCode());
             assertTrue(error.getMessage().contains("PDF/A-1b"), error.getMessage());
             assertTrue(error.getMessage().contains("PDF/A-2b"), error.getMessage());
             assertTrue(error.getMessage().contains("PDF/A-3b"), error.getMessage());
@@ -201,6 +212,9 @@ class PdfAConverterTest {
             assertEquals(Boolean.FALSE, info.isEncrypted());
             assertNull(info.pdfALevel());
         }
+        InfoResult standalone = PdfAConverter.readInfo(input);
+        assertEquals(1, standalone.pages());
+        assertEquals("Test Document", standalone.title());
     }
 
     @Test
@@ -237,9 +251,14 @@ class PdfAConverterTest {
         Path input = tempDir.resolve("invalid.pdf");
         Files.write(input, "not a pdf".getBytes(StandardCharsets.UTF_8));
         try (PdfAConverter converter = PdfAConverter.builder().build()) {
-            assertThrows(PdfAException.class, () -> converter.info(input));
-            assertThrows(PdfAException.class, () -> converter.info(tempDir.resolve("missing.pdf")));
+            PdfAException invalid = assertThrows(PdfAException.class, () -> converter.info(input));
+            assertEquals(PdfAErrorCode.INVALID_PDF, invalid.errorCode());
+            PdfAException missing = assertThrows(PdfAException.class,
+                () -> converter.info(tempDir.resolve("missing.pdf")));
+            assertEquals(PdfAErrorCode.INPUT_NOT_FOUND, missing.errorCode());
         }
+        assertEquals(PdfAErrorCode.INVALID_PDF,
+            assertThrows(PdfAException.class, () -> PdfAConverter.readInfo(input)).errorCode());
     }
 
     @Test
