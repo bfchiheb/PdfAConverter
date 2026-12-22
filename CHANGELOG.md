@@ -9,18 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Spring Boot 4 starter CI compatibility matrix that consumes the built starter with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`, verifying resolved Spring Framework 7 dependencies.
+- Pure-Java Ghostscript backend using `ProcessBuilder`, PDFBox metadata parsing, validated Gray/RGB/CMYK ICC profiles, explicit compression/downsampling/font flags, process timeouts, bounded output capture, safe path handling, and atomic output replacement.
+- Non-published `conformance-tests` module using veraPDF 1.30.4 directly through its Java API, including negative controls and in-memory conversion validation.
+- Spring Boot starter properties `pdfaconverter.downsample-images` (default false) and `pdfaconverter.image-dpi` (default 150).
+- `PdfAConverter.Builder.timeout(Duration)` with a 60-second default.
+- Spring Boot 4 starter CI compatibility matrix against the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`.
 
 ### Changed
 
-- Migrated the Spring Boot starter and example to Spring Boot `4.2.1` (Spring Framework `7.1.1`). Spring Boot dependencies are now `provided` so the consuming application's Boot BOM controls runtime versions; the released `0.1.0` starter remains the Spring Boot 3 line.
+- Java library is now pure Java targeting Java 11; the starter targets Java 17. Independent conversions may run concurrently, and `close()` waits for active operations.
+- Converted output is staged in the destination directory and atomically replaces the target only after success; failed conversions preserve existing output.
+- `InfoResult.pdfALevel()` is documented as the metadata-declared level, not a validation result.
+- CI builds with JDK 25, runs Java/OS/JDK and Spring Boot compatibility matrices, and runs a dedicated veraPDF conformance job.
+- Migrated the Spring Boot starter and example to Spring Boot `4.2.1` (Spring Framework `7.1.1`). Spring Boot dependencies are `provided` so the consuming application's Boot BOM controls runtime versions; the released `0.1.0` starter remains the Spring Boot 3 line.
 - Bumped development artifacts and examples to `0.2.0-SNAPSHOT` after the `0.1.0` release.
 
+### Removed
 
-### Fixed
-
-- Release workflow now stages Java artifacts into a flat directory and locates downloaded artifacts recursively when assembling GitHub Release assets.
-- Added `Recover GitHub Release` workflow (`recover-github-release.yml`) to create a missing GitHub Release from an existing release run's artifacts without republishing to Maven Central.
+- Rust workspace, C ABI/header, JNA dependency, native library bundling, command-line interface, native release artifacts and native recovery tooling.
 
 ## [0.1.0] - 2026-12-19
 
