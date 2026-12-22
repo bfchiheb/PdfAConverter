@@ -1,77 +1,64 @@
 # PDF/A Converter
 
-A PDF/A conversion toolkit with a Rust core, a Ghostscript backend, a command-line interface, and a JNA-based Java library.
+A pure-Java library for converting PDF files to PDF/A-1b, PDF/A-2b, and PDF/A-3b
+using an externally installed Ghostscript executable. The library also reads PDF
+metadata and basic document information with Apache PDFBox.
 
-> **Current release: 0.1.0.** The Java library and Spring Boot 3 starter are published to Maven Central. Spring Boot 4 support is under development for the `0.2.0-SNAPSHOT` line. The project remains pre-1.0, so APIs and native ABI may still evolve in later releases.
+> **Release status:** `0.1.0` is the legacy Rust/JNA implementation. The
+> pure-Java `0.2.0-SNAPSHOT` line is under development in this repository.
 
 ## Features
 
-- Convert PDF files to PDF/A-1b, PDF/A-2b, and PDF/A-3b with Ghostscript, including embedded ICC output intents.
-- Convert in-memory PDF bytes (blobs) to PDF/A bytes without caller-managed files, with automatic temporary-file cleanup.
-- Apply document metadata (`title`, `author`, `subject`, `creator`) during conversion.
-- Read PDF metadata, page count, encryption status, and detected PDF/A level.
-- Backend-agnostic Rust core API (`pdfa-core`).
-- Command-line tool (`pdfa`) with `convert` and `info` commands.
-- Stable C ABI (`pdfa-ffi`) for native integration.
-- Java 11+ wrapper using JNA with a builder-style API.
-- Prebuilt native libraries for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64, assembled into the Java JAR by CI.
-- Optional Spring Boot 4 starter (`pdfa-converter-spring-boot-starter`) with `pdfaconverter.*` properties, auto-configuration, and converter lifecycle management (Java 17+).
+- File-based and in-memory PDF-to-PDF/A conversion.
+- PDF/A-1b, PDF/A-2b, and PDF/A-3b output through Ghostscript.
+- Reliable Java launcher using `ProcessBuilder`; no shell and no native library.
+- Ghostscript discovery through `GS_PATH`, an explicit path, `PATH`, and common
+  installation locations.
+- Validated Gray, RGB, and CMYK ICC profiles with matching Ghostscript color
+  conversion strategy and output-intent metadata.
+- Explicit image downsampling configuration; disabled by default.
+- Document metadata support (`title`, `author`, `subject`, `creator`).
+- Atomic output replacement with staged temporary files and safe path checks.
+- Process timeouts and bounded stdout/stderr capture.
+- PDF metadata and page-count extraction using Apache PDFBox.
+- Optional Spring Boot 4 starter.
+- Independent PDF/A conformance verification with veraPDF in CI.
 
-## Project Status and Known Limitations
-
-This is an early-stage project. Before relying on it in production, review these current limitations:
-
-- **Maven Central:** core library and Spring Boot 3 starter version `0.1.0` are available from Maven Central. Snapshot builds are not published.
-- **Spring Boot starter:** targets Spring Boot 4.x and requires Java 17+. It is built against Spring Boot `4.2.1` and CI verifies backward compatibility with the latest patch releases of `4.0.x`, `4.1.x`, and `4.2.x`. The core Java library remains Java 11 compatible; use starter `0.1.0` only with Spring Boot 3.
-- **Java native library:** supported targets are Linux x86-64, Linux ARM64, macOS Intel, macOS Apple Silicon, and Windows x86-64. CI builds and bundles all five libraries into the release JAR. Local Maven builds bundle the current platform's `cargo build` output. On other platforms, provide `libpdfa_ffi` on `java.library.path`.
-- **Linux glibc baseline:** Linux native libraries are built in `manylinux_2_28` containers and require glibc 2.28 or newer (verified by `scripts/check-glibc-baseline.sh`), covering RHEL/AlmaLinux/Rocky/Oracle Linux 8+, Ubuntu 20.04+, Debian 10+, and Amazon Linux 2023.
-- **Ghostscript dependency:** Ghostscript (`gs`) must be installed and available on `PATH`, or supplied explicitly (Rust: `with_ghostscript_path`, CLI: `--ghostscript-path`, Java: `PdfAConverter.Builder.ghostscriptPath(Path)`). An ICC profile is required for the PDF/A output intent; an sRGB profile is auto-detected from standard Ghostscript/system locations, or configured via `color_profile`.
-- **Supported conversion levels:** PDF/A-1b, PDF/A-2b, and PDF/A-3b. Ghostscript cannot produce accessible (a) or Unicode (u) conformance levels; requesting other levels is rejected with a clear error.
-- **No built-in validation:** the library is conversion-focused and does not ship a PDF/A validator. Use an external validation tool if you need formal conformance certification.
-- **Metadata extraction:** metadata is read from the PDF Info dictionary and XMP metadata when present. Fields absent from the source PDF remain unavailable (`null` / `None`).
-- **Platform testing:** CI tests the Java wrapper on all supported platforms with JDK 11, 17, and 21. The Spring Boot 4 starter is tested on all supported platforms with JDK 17 and 21 against Spring Boot `4.2.1`; backward compatibility with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x` is verified on Linux x86-64 with JDK 17 and 21.
+Conversion correctness is verified against a representative fixture corpus with
+veraPDF. The library does **not** bundle a runtime validator and does not certify
+arbitrary output as PDF/A conformant. The `InfoResult.pdfALevel()` value is the
+level declared by XMP metadata, not a validation result.
 
 ## Requirements
 
-- **Rust:** 1.70 or newer (install via [rustup](https://rustup.rs/)).
-- **Ghostscript:** required for conversion. Tested with Ghostscript 10.x, including its ICC profiles.
-- **Java (core library):** JDK 11 or newer and Maven 3.8+.
-- **Java (Spring Boot starter):** JDK 17 or newer and Spring Boot 4.x with Maven 3.8+.
+- **Runtime:** Java 11 or newer for `pdfa-converter`; Java 17 or newer for the
+  Spring Boot starter.
+- **Build:** JDK 25 and Maven 3.8+.
+- **Ghostscript:** required for conversion and normally available as `gs` on
+  `PATH` or `gswin64c.exe` on Windows. Tested with Ghostscript 10.x.
+- **ICC profile:** a valid sRGB profile is auto-detected from Ghostscript/common
+  installation paths, or configure one explicitly.
 
-## Platform Support
-
-| Platform | Architecture | Bundled JNA resource |
-|---|---|---|
-| Linux | x86-64 | `linux-x86-64/libpdfa_ffi.so` |
-| Linux | ARM64 | `linux-aarch64/libpdfa_ffi.so` |
-| macOS | Intel (x86-64) | `darwin-x86-64/libpdfa_ffi.dylib` |
-| macOS | Apple Silicon (ARM64) | `darwin-aarch64/libpdfa_ffi.dylib` |
-| Windows | x86-64 | `win32-x86-64/pdfa_ffi.dll` |
-
-Linux binaries target glibc 2.28+ and are built in CI inside `manylinux_2_28` containers (x86-64 and ARM64). CI also smoke-tests loading the bundled JAR library on AlmaLinux 8/9, Amazon Linux 2023, Debian 12/13, and Ubuntu 22.04/24.04. The cross-platform workflow builds each native library on its native runner, tests the Java wrapper across JDK 11/17/21 and the Spring Boot 4 starter across JDK 17/21, and assembles an all-platform JAR as a CI artifact.
-
-### Verified support matrix
-
-| Component | Java | Spring Boot | Tested platforms |
-|---|---|---|---|
-| `pdfa-converter` | 11, 17, 21 | — | Linux x86-64/ARM64, macOS Intel/Apple Silicon, Windows x86-64 |
-| `pdfa-converter-spring-boot-starter` | 17, 21 | 4.0.x, 4.1.x, 4.2.x (latest patch; built with 4.2.1) | Linux x86-64 compatibility CI; all supported platforms with 4.2.1 |
+Ghostscript is not bundled by this project. See the licensing section below.
 
 ## Installation
 
-### Maven Central and development snapshots
+The pure-Java `0.2.0` release is not yet published. Build and install the local
+snapshot:
 
-Core Java library (available now):
+```bash
+mvn -f bindings/java/pom.xml clean install
+```
 
 ```xml
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0-SNAPSHOT</version>
 </dependency>
 ```
 
-Spring Boot 4 starter (includes the core library transitively; `0.2.0-SNAPSHOT`, not yet published to Maven Central):
+Spring Boot starter:
 
 ```xml
 <dependency>
@@ -81,92 +68,7 @@ Spring Boot 4 starter (includes the core library transitively; `0.2.0-SNAPSHOT`,
 </dependency>
 ```
 
-### API documentation
-
-Javadoc for the Java library and Spring Boot starter is published at:
-
-https://bfchiheb.github.io/PdfAConverter/
-
-Javadoc and sources JARs are also attached to the Maven Central artifacts.
-
-## Third-Party Dependencies and Licensing
-
-This project does **not** bundle or redistribute Ghostscript. The converter invokes a separately installed Ghostscript executable as an external process; no Ghostscript code is linked into this project's libraries, CLI, or JAR.
-
-Ghostscript is distributed by Artifex Software under the GNU Affero General Public License v3 (AGPL-3.0) or a commercial license. If you install, redistribute, or offer network access to Ghostscript, you are responsible for complying with Ghostscript's license terms.
-
-The MIT license of this project applies only to this project's own source code and artifacts.
-
-## Building from Source
-
-### Rust workspace
-
-```bash
-cargo build --release --all
-```
-
-Run the CLI from source:
-
-```bash
-cargo run --package pdfa-cli -- --help
-```
-
-Run the Rust test suite:
-
-```bash
-cargo test --all
-```
-
-### Java library
-
-The Java wrapper loads the native FFI library from classpath resources. Build the native library for the current platform first; Maven automatically bundles `target/release` output for the detected OS/architecture:
-
-```bash
-cargo build --release -p pdfa-ffi
-
-cd bindings/java
-mvn test
-mvn install
-```
-
-No native binaries are committed to the repository. To assemble a JAR containing libraries for all supported platforms, stage them under `bindings/java/target/native-resources/<platform>/` (as the cross-platform CI workflow does) before running `mvn package`; override the staging directory with `-Dpdfa.native.bundle.dir=...` if needed.
-
-Run the Java integration tests against the locally installed artifact:
-
-```bash
-cd examples/java-integration
-mvn test
-```
-
-Run the standalone Java example (set `GS_PATH` if Ghostscript is not on `PATH`):
-
-```bash
-cd examples/java-basic
-mvn -q compile exec:java \
-  -Dexec.args="../java-integration/src/test/resources/complex-test.pdf /tmp/converted.pdf 2b"
-```
-
-### Spring Boot 4 starter
-
-With the core library installed locally, build and install the starter (requires JDK 17+):
-
-```bash
-cd bindings/spring-boot-starter
-mvn test
-mvn install
-```
-
-Run the Spring Boot example:
-
-```bash
-cd examples/spring-boot-basic
-mvn -q spring-boot:run \
-  -Dspring-boot.run.arguments="../java-integration/src/test/resources/complex-test.pdf /tmp/converted.pdf"
-```
-
-## Usage
-
-### Java
+## Java usage
 
 ```java
 import tn.technes.pdfaconverter.ConversionResult;
@@ -175,19 +77,21 @@ import tn.technes.pdfaconverter.PdfAException;
 import tn.technes.pdfaconverter.PdfALevel;
 
 import java.nio.file.Path;
+import java.time.Duration;
 
 public class Example {
     public static void main(String[] args) {
-        Path input = Path.of("input.pdf");
-        Path output = Path.of("output.pdf");
-
         try (PdfAConverter converter = PdfAConverter.builder()
                 .level(PdfALevel.PDFA_2B)
                 .embedFonts(true)
                 .compress(true)
+                .downsampleImages(false)
+                .title("Annual Report")
+                .timeout(Duration.ofSeconds(60))
                 .build()) {
 
-            ConversionResult result = converter.convert(input, output);
+            ConversionResult result = converter.convert(
+                Path.of("input.pdf"), Path.of("output.pdf"));
             System.out.println("Converted: " + result.outputPath());
         } catch (PdfAException e) {
             System.err.println("Conversion failed: " + e.getMessage());
@@ -196,155 +100,126 @@ public class Example {
 }
 ```
 
-### In-memory (blob) conversion
-
-When files are managed elsewhere (for example, uploading to another service), convert PDF bytes directly:
+In-memory conversion:
 
 ```java
-import tn.technes.pdfaconverter.BlobConversionResult;
-
-import java.nio.file.Files;
-import java.util.List;
-
-byte[] input = Files.readAllBytes(Path.of("input.pdf"));
+byte[] input = java.nio.file.Files.readAllBytes(Path.of("input.pdf"));
 try (PdfAConverter converter = PdfAConverter.builder()
-        .level(PdfALevel.PDFA_2B)
+        .level(PdfALevel.PDFA_3B)
         .build()) {
-    BlobConversionResult result = converter.convert(input);
-    byte[] pdfaBytes = result.data();
-    List<String> warnings = result.warnings();
+    byte[] output = converter.convert(input).data();
 }
 ```
 
-The same capability is available from Rust as `Converter::convert_bytes(&[u8])` (returning `BlobConversionResult`) and from C as `pdfa_converter_convert_bytes` (free the result with `pdfa_converter_free_blob_result`).
+### Conversion options
 
-- The library stages the input and generated output in a private temporary directory and deletes it on both success and failure.
-- The input and converted PDFs are held in memory, and Java returns defensive copies of the byte array. For very large documents, prefer the file-based `convert(Path, Path)` API to reduce memory use.
+| Builder option | Default | Description |
+|---|---|---|
+| `level(PdfALevel)` | `PDFA_2B` | Target PDF/A level: `1b`, `2b`, or `3b` are supported by Ghostscript |
+| `embedFonts(boolean)` | `true` | Pass explicit `EmbedAllFonts` setting |
+| `compress(boolean)` | `true` | Enable page/image compression; does not change resolution |
+| `downsampleImages(boolean)` | `false` | Downsample color, grayscale, and monochrome images |
+| `imageDpi(int)` | `150` | Downsampling resolution, accepted range 36–2400 |
+| `colorProfile(String)` | auto-detect | Validated ICC profile path; Gray, RGB, and CMYK supported |
+| `ghostscriptPath(Path)` | auto-detect | Explicit Ghostscript executable |
+| `title/author/subject/creator` | unset | Document metadata |
+| `timeout(Duration)` | 60 seconds | Maximum Ghostscript execution time |
 
-**Configuration and error handling**
+Image downsampling is disabled by default to avoid silent quality loss in
+archival output. When enabled, the configured DPI applies to color, grayscale,
+and monochrome images.
 
-- `builder().ghostscriptPath(Path)` configures Ghostscript when it is not on `PATH`.
-- `convert(...)` (both file and byte-array overloads) and `info(...)` throw `PdfAException` when an operation fails.
-- Null arguments throw `NullPointerException`; operations after `close()` throw `IllegalStateException`.
-- `close()` is idempotent. Converter instances are thread-safe, with operations serialized per instance.
+### Error handling and output behavior
 
-### Spring Boot 4
+- Null arguments throw `NullPointerException`; operations after `close()` throw
+  `IllegalStateException`; conversion/info failures throw `PdfAException`.
+- Independent operations on one converter may run concurrently. `close()` is
+  idempotent and waits for active operations.
+- Ghostscript is always invoked directly with an argument list; no shell is
+  used.
+- Conversion output is written to a temporary file in the destination directory
+  and atomically replaces the target only after a non-empty successful
+  conversion. A failed conversion leaves an existing output file unchanged.
+- Input and output must refer to different files.
+- Blob conversion stages files in a private temporary directory that is removed
+  on success and failure.
+- Ghostscript output capture is bounded and execution is terminated on timeout.
 
-The optional starter auto-configures a `PdfAConverter` bean from `pdfaconverter.*` properties and calls its `close()` method when the application context shuts down. It requires Java 17+ and Spring Boot 4.x. The starter is built against Spring Boot `4.2.1`; CI verifies backward compatibility by consuming the built artifact with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`. Spring Boot dependencies are `provided`, so the application's Boot BOM controls the runtime versions. Compatibility does not extend security support to older Boot lines; upgrade Spring Boot for upstream fixes.
+## PDF information
 
-```xml
-<dependency>
-    <groupId>tn.technes</groupId>
-    <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
-</dependency>
-```
-
-```properties
-# src/main/resources/application.properties
-pdfaconverter.level=2b
-pdfaconverter.embed-fonts=true
-pdfaconverter.compress=true
-pdfaconverter.ghostscript-path=/usr/bin/gs
-pdfaconverter.title=Annual Report
-pdfaconverter.author=Example Corp
-pdfaconverter.subject=Archive
-pdfaconverter.creator=Report Generator
-# pdfaconverter.color-profile=/usr/share/ghostscript/iccprofiles/srgb.icc
-```
+`PdfAConverter.info(Path)` uses Apache PDFBox to return page count, encryption
+status, Info dictionary metadata, XMP fallback for title/author/subject, and the
+declared PDF/A level from XMP `pdfaid` metadata.
 
 ```java
-@Service
-public class DocumentService {
-    private final PdfAConverter converter;
-
-    public DocumentService(PdfAConverter converter) {
-        this.converter = converter;
-    }
-
-    public byte[] convert(byte[] input) {
-        return converter.convert(input).data();
-    }
-}
+InfoResult info = converter.info(Path.of("document.pdf"));
+int pages = info.pages();
+PdfALevel declaredLevel = info.pdfALevel(); // declared metadata, not validation
 ```
 
-All properties support relaxed binding and environment variables such as `PDFACONVERTER_LEVEL` and `PDFACONVERTER_GHOSTSCRIPT_PATH`. Defining your own `PdfAConverter` bean disables auto-configuration.
+## Spring Boot 4 starter
 
-| Property | Default | Description |
-|---|---|---|
-| `pdfaconverter.level` | `2b` | Target level: `1b`, `2b`, or `3b` (also accepts `PDFA_1B`/`PDF/A-1b` forms) |
-| `pdfaconverter.embed-fonts` | `true` | Embed all fonts |
-| `pdfaconverter.compress` | `true` | Enable content/image compression |
-| `pdfaconverter.color-profile` | auto-detect | ICC color profile path |
-| `pdfaconverter.ghostscript-path` | auto-detect | Explicit Ghostscript executable path |
-| `pdfaconverter.title` | unset | Document title metadata |
-| `pdfaconverter.author` | unset | Document author metadata |
-| `pdfaconverter.subject` | unset | Document subject metadata |
-| `pdfaconverter.creator` | unset | Document creator metadata |
+See [`bindings/spring-boot-starter/README.md`](bindings/spring-boot-starter/README.md).
 
-See [`bindings/spring-boot-starter/README.md`](bindings/spring-boot-starter/README.md) for the starter-specific reference.
+The starter registers one `PdfAConverter` bean unless the application defines
+its own. Spring Boot dependencies are `provided`, so the consuming application's
+BOM controls runtime versions.
 
-### Command line
-
-Supported conversion levels are `1b`, `2b`, and `3b`.
+## Building and testing
 
 ```bash
-# Convert to PDF/A-2b
-cargo run --package pdfa-cli -- convert -i input.pdf -o output.pdf
+# Core unit tests and local install
+mvn -f bindings/java/pom.xml clean install
 
-# Convert with metadata and an explicit Ghostscript executable
-cargo run --package pdfa-cli -- convert \
-  -i input.pdf -o output.pdf \
-  --level 3b \
-  --title "Annual Report" \
-  --author "Example Corp" \
-  --subject "Archive" \
-  --creator "Report Generator" \
-  --ghostscript-path /usr/bin/gs
+# Integration tests (requires Ghostscript)
+mvn -f examples/java-integration/pom.xml test
 
-# Show metadata and basic file information (does not require Ghostscript)
-cargo run --package pdfa-cli -- info -i output.pdf
+# Starter tests
+mvn -f bindings/spring-boot-starter/pom.xml test
+
+# Spring Boot example
+mvn -f examples/spring-boot-basic/pom.xml spring-boot:run \
+  -Dspring-boot.run.arguments="../java-integration/src/test/resources/dev-example.pdf /tmp/out.pdf"
 ```
 
-`info` prints file size, page count, title, author, subject, creator, producer,
-creation date, encryption status, detected PDF/A level, and format.
-CLI usage errors exit with code `2`; runtime failures exit with code `1`.
+Conformance tests use veraPDF through its Java API in a non-published test
+module. veraPDF is a test-scoped dependency only and never enters the runtime
+artifacts:
+
+```bash
+mvn -f bindings/java/pom.xml install -DskipTests
+mvn -f conformance-tests/pom.xml test
+```
+
+CI also tests the library on Java 11, 17, 21, and 25, and the starter against
+Spring Boot 4.0.x, 4.1.x, and 4.2.x.
+
+## Repository layout
+
+```text
+bindings/
+  java/                    # Pure-Java pdfa-converter library
+  spring-boot-starter/     # Spring Boot 4 auto-configuration
+conformance-tests/         # Non-published veraPDF conformance tests
+examples/
+  java-basic/              # Runnable Java example
+  java-integration/        # Integration tests and PDF fixtures
+  spring-boot-basic/       # Runnable starter example
+```
+
+## Third-party dependencies and licensing
+
+This project is MIT licensed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+- **Ghostscript** is an external process, not bundled or linked. It is
+  distributed by Artifex under AGPL-3.0 or a commercial license. Users are
+  responsible for installing and licensing it appropriately.
+- **Apache PDFBox** is an Apache-2.0 runtime dependency of `pdfa-converter`.
+- **veraPDF** is GPLv3+/MPLv2+, used only as a test dependency in the
+  non-published `conformance-tests` module.
 
 ## Releasing
 
-Releases are tag-driven through `.github/workflows/release.yml`: pushing a `v*` tag builds all native libraries and CLI binaries, signs and publishes `pdfa-converter` and `pdfa-converter-spring-boot-starter` to Maven Central, creates a GitHub Release with CLI/native/Java assets and checksums, and verifies clean-project consumption. A separate `.github/workflows/docs.yml` workflow publishes the Javadoc site to GitHub Pages. See [`RELEASING.md`](RELEASING.md) for prerequisites, required repository secrets, and the release checklist.
-
-## Repository Layout
-
-```text
-.
-├── crates/
-│   ├── pdfa-core/         # Backend-agnostic core types, options, and traits
-│   ├── pdfa-ghostscript/  # Ghostscript backend implementation
-│   ├── pdfa-ffi/          # C ABI, C header, and native library
-│   └── pdfa-cli/          # Command-line interface
-├── scripts/
-│   ├── check-glibc-baseline.sh  # Verifies Linux native library glibc floor (2.28)
-│   └── check-native-load.py     # Loads a native library as a compatibility smoke test
-├── bindings/
-│   ├── java/                    # JNA-based Java wrapper
-│   └── spring-boot-starter/     # Optional Spring Boot 4 auto-configuration
-├── examples/
-│   ├── java-basic/              # Runnable Java conversion example
-│   ├── java-integration/        # Java integration test project
-│   └── spring-boot-basic/       # Runnable Spring Boot 4 starter example
-├── RELEASING.md                 # Maven Central release process and secrets
-└── .github/workflows/           # CI, cross-platform packaging, and release workflows
-```
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
-
-To report a security vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
-
-## License
-
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
-
-Third-party runtime dependencies, including Ghostscript, remain under their own licenses; see [Third-Party Dependencies and Licensing](#third-party-dependencies-and-licensing).
+Releases are tag-driven through `.github/workflows/release.yml`. See
+[RELEASING.md](RELEASING.md). Security reports should follow
+[SECURITY.md](SECURITY.md).

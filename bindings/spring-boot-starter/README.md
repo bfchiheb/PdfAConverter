@@ -1,34 +1,31 @@
 # PDF/A Converter Spring Boot Starter
 
-Spring Boot 4 auto-configuration for the `pdfa-converter` Java library.
+Spring Boot 4 auto-configuration for the pure-Java `pdfa-converter` library.
 
 ## Requirements
 
-- Java 17 or newer (tested with 17 and 21; Spring Boot 4 requirement)
+- Java 17 or newer (Spring Boot 4 requirement)
 - Spring Boot 4.x
-- The core `pdfa-converter` library (`0.2.0-SNAPSHOT` in this repository)
-- Ghostscript installed on `PATH` or configured with `pdfaconverter.ghostscript-path`
-- Native libraries bundled by the core JAR for Linux x86-64/ARM64, macOS Intel/Apple Silicon, and Windows x86-64
+- The core `pdfa-converter` artifact
+- Ghostscript installed on `PATH`, configured through `GS_PATH`, or supplied with
+  `pdfaconverter.ghostscript-path`
 
 The core `pdfa-converter` artifact remains Spring-free and Java 11 compatible.
-This starter targets Spring Boot 4 applications. The released `0.1.0` starter is
-the previous Spring Boot 3 line and should be used only with Spring Boot 3.
+The released `0.1.0` starter is the previous Spring Boot 3 line.
 
 ### Spring Boot 4 compatibility
 
-The starter is built against Spring Boot `4.2.1`. CI also consumes
-the built starter with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`,
-and `4.2.x` to verify backward compatibility.
+The starter is built against Spring Boot `4.2.1`. CI consumes the built starter
+with the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`.
 
 Compatibility testing is separate from security support: the starter does not
 override the consuming application's Spring Boot BOM. Applications on older
-Spring Boot lines receive that line's Spring Framework version and must upgrade
-Spring Boot to obtain upstream security fixes.
+Spring Boot lines must upgrade Spring Boot to obtain upstream security fixes.
 
 ## Dependency
 
-The Spring Boot 4 starter is part of the upcoming `0.2.0` release and is currently
-available from this repository as `0.2.0-SNAPSHOT`:
+The pure-Java `0.2.0` starter is currently available from this repository as
+`0.2.0-SNAPSHOT`:
 
 ```xml
 <dependency>
@@ -39,7 +36,7 @@ available from this repository as `0.2.0-SNAPSHOT`:
 ```
 
 Spring Boot dependencies are `provided`, so the consuming application's Spring
-Boot parent or BOM controls the runtime versions.
+Boot parent or BOM controls runtime versions.
 
 ## Configuration
 
@@ -51,6 +48,9 @@ including kebab-case, camelCase, and environment variables such as
 pdfaconverter.level=2b
 pdfaconverter.embed-fonts=true
 pdfaconverter.compress=true
+# Optional image downsampling; disabled by default.
+# pdfaconverter.downsample-images=true
+# pdfaconverter.image-dpi=150
 pdfaconverter.color-profile=/usr/share/ghostscript/iccprofiles/srgb.icc
 pdfaconverter.ghostscript-path=/usr/bin/gs
 pdfaconverter.title=Annual Report
@@ -63,13 +63,19 @@ pdfaconverter.creator=Report Generator
 |---|---|---|
 | `pdfaconverter.level` | `2b` | Target level: `1b`, `2b`, or `3b` (also accepts `PDFA_1B`/`PDF/A-1b` forms) |
 | `pdfaconverter.embed-fonts` | `true` | Embed all fonts |
-| `pdfaconverter.compress` | `true` | Enable content/image compression |
-| `pdfaconverter.color-profile` | auto-detect | ICC color profile path |
+| `pdfaconverter.compress` | `true` | Enable page-content and image compression; does not change resolution |
+| `pdfaconverter.downsample-images` | `false` | Downsample color, grayscale, and monochrome images |
+| `pdfaconverter.image-dpi` | `150` | Resolution in DPI used when downsampling is enabled (36–2400) |
+| `pdfaconverter.color-profile` | auto-detect | Validated ICC profile path; Gray, RGB, and CMYK supported |
 | `pdfaconverter.ghostscript-path` | auto-detect | Explicit Ghostscript executable path |
 | `pdfaconverter.title` | unset | Document title metadata |
 | `pdfaconverter.author` | unset | Document author metadata |
 | `pdfaconverter.subject` | unset | Document subject metadata |
 | `pdfaconverter.creator` | unset | Document creator metadata |
+
+Color profiles are validated before conversion. The Ghostscript color-conversion
+strategy and output-intent component count follow the profile's color space;
+malformed or unsupported profiles fail with a configuration error.
 
 ## Usage
 
@@ -95,3 +101,6 @@ The bean is created by `PdfAConverterAutoConfiguration` and registered in
 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
 Spring invokes the converter's `close()` method when the application context
 shuts down.
+
+Conversion does not require native Java access flags on Java 24+ because the
+implementation is pure Java and invokes Ghostscript as an external process.
