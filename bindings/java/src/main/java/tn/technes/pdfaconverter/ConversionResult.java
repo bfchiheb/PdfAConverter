@@ -20,7 +20,7 @@ public final class ConversionResult {
     /**
      * Returns the path of the converted file.
      *
-     * @return output path reported by the native backend
+     * @return output path
      */
     public String outputPath() {
         return outputPath;

@@ -1,6 +1,7 @@
 package tn.technes.pdfaconverter.spring.autoconfigure;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import tn.technes.pdfaconverter.PdfAConverter;
 import tn.technes.pdfaconverter.PdfALevel;
 
 import java.nio.file.Path;
@@ -40,8 +41,14 @@ public class PdfAProperties {
     /** Whether all fonts should be embedded. */
     private boolean embedFonts = true;
 
-    /** Whether content stream and image compression should be enabled. */
+    /** Whether page-content and image compression should be enabled. */
     private boolean compress = true;
+
+    /** Whether images should be downsampled to {@link #imageDpi}. */
+    private boolean downsampleImages;
+
+    /** Image resolution in DPI used when downsampling is enabled. */
+    private int imageDpi = PdfAConverter.DEFAULT_IMAGE_DPI;
 
     /** Path to a custom ICC color profile, or {@code null} for auto-detection. */
     private String colorProfile;
@@ -113,6 +120,43 @@ public class PdfAProperties {
      */
     public void setCompress(boolean compress) {
         this.compress = compress;
+    }
+
+    /**
+     * Returns whether image downsampling is enabled.
+     *
+     * @return {@code true} if images should be downsampled
+     */
+    public boolean isDownsampleImages() {
+        return downsampleImages;
+    }
+
+    /**
+     * Sets whether images should be downsampled.
+     *
+     * @param downsampleImages {@code true} to downsample images
+     */
+    public void setDownsampleImages(boolean downsampleImages) {
+        this.downsampleImages = downsampleImages;
+    }
+
+    /**
+     * Returns the image resolution used when downsampling is enabled.
+     *
+     * @return resolution in DPI
+     */
+    public int getImageDpi() {
+        return imageDpi;
+    }
+
+    /**
+     * Sets the image resolution used when downsampling is enabled.
+     *
+     * @param imageDpi resolution in DPI from {@value PdfAConverter#MIN_IMAGE_DPI}
+     *     to {@value PdfAConverter#MAX_IMAGE_DPI}
+     */
+    public void setImageDpi(int imageDpi) {
+        this.imageDpi = imageDpi;
     }
 
     /**
