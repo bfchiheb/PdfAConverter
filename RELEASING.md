@@ -26,6 +26,9 @@ from Maven Central, and creates a GitHub Release with the Java artifacts.
    ```
 
 4. The release workflow:
+   - runs release preflight checks (core verify/japicmp, integration tests,
+     starter tests, veraPDF conformance, SBOM license and OSV scans) before
+     publication; publishing is blocked if preflight fails,
    - sets Maven versions from the tag (committed POMs remain on snapshots),
    - publishes the core library and then the Spring Boot starter,
    - attaches the Java JARs, sources, Javadocs and `SHA256SUMS` to the GitHub
@@ -38,8 +41,8 @@ from Maven Central, and creates a GitHub Release with the Java artifacts.
 ## Local release dry run
 
 ```bash
-mvn -B -f bindings/java/pom.xml -Prelease verify -Dgpg.skip=true
-mvn -B -f bindings/spring-boot-starter/pom.xml -Prelease verify -Dgpg.skip=true
+./mvnw -B -f bindings/java/pom.xml -Prelease verify -Dgpg.skip=true
+./mvnw -B -f bindings/spring-boot-starter/pom.xml -Prelease verify -Dgpg.skip=true
 ```
 
 Publishing uses `MAVEN_GPG_PASSPHRASE` and the `central` server entry in Maven

@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
-| 0.2.x (development) | Security fixes are applied to `develop` and included in the next release |
+| 0.2.x | Current pure-Java release; security fixes are applied on `develop` and released from supported lines |
 | 0.1.x | Legacy Rust/JNA release; no longer actively maintained |
 
 ## Reporting a Vulnerability
