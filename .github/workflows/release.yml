@@ -13,12 +13,12 @@ jobs:
     name: Publish to Maven Central
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: 25
+          java-version: '25.0.5.1+2'
           cache: maven
           cache-dependency-path: |
             bindings/java/pom.xml
@@ -34,12 +34,12 @@ jobs:
           fi
           version="${tag#v}"
           echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
-          (cd bindings/java && mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
+          (cd bindings/java && $GITHUB_WORKSPACE/mvnw -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
             -DnewVersion="$version" -DgenerateBackupPoms=false)
           (cd bindings/spring-boot-starter && \
-            mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
+            $GITHUB_WORKSPACE/mvnw -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set \
               -DnewVersion="$version" -DgenerateBackupPoms=false && \
-            mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set-property \
+            $GITHUB_WORKSPACE/mvnw -B -q org.codehaus.mojo:versions-maven-plugin:2.26.0:set-property \
               -Dproperty=pdfa-converter.version -DnewVersion="$version" \
               -DgenerateBackupPoms=false)
 
@@ -91,13 +91,13 @@ jobs:
         working-directory: bindings/java
         env:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: mvn -B -Prelease deploy
+        run: $GITHUB_WORKSPACE/mvnw -B -Prelease deploy
 
       - name: Publish pdfa-converter-spring-boot-starter
         working-directory: bindings/spring-boot-starter
         env:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: mvn -B -Prelease deploy
+        run: $GITHUB_WORKSPACE/mvnw -B -Prelease deploy
 
       - name: Stage Java release artifacts
         shell: bash
@@ -111,7 +111,7 @@ jobs:
           cp "bindings/spring-boot-starter/target/pdfa-converter-spring-boot-starter-${RELEASE_VERSION}-javadoc.jar" dist/java/
 
       - name: Upload Java release artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: pdfa-java-artifacts
           path: dist/java/
@@ -122,9 +122,9 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
@@ -161,7 +161,7 @@ jobs:
       - name: Verify plain Java consumer from Maven Central
         working-directory: examples/java-basic
         run: >-
-          mvn -B -q -U compile exec:java
+          $GITHUB_WORKSPACE/mvnw -B -q -U compile exec:java
           -Dmaven.repo.local="$RUNNER_TEMP/m2-java"
           -Dpdfa-converter.version="${GITHUB_REF_NAME#v}"
           "-Dexec.args=../java-integration/src/test/resources/complex-test.pdf ${{ runner.temp }}/central-java-output.pdf 2b"
@@ -169,7 +169,7 @@ jobs:
       - name: Verify Spring Boot consumer from Maven Central
         working-directory: examples/spring-boot-basic
         run: >-
-          mvn -B -q -U spring-boot:run
+          $GITHUB_WORKSPACE/mvnw -B -q -U spring-boot:run
           -Dmaven.repo.local="$RUNNER_TEMP/m2-spring"
           -Dpdfa-converter.version="${GITHUB_REF_NAME#v}"
           "-Dspring-boot.run.arguments=../java-integration/src/test/resources/complex-test.pdf ${{ runner.temp }}/central-spring-output.pdf"
@@ -188,9 +188,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: pdfa-java-artifacts
           path: release/assets

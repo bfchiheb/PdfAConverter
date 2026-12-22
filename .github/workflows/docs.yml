@@ -20,26 +20,26 @@ jobs:
     name: Build Javadoc
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: 25
+          java-version: '25.0.5.1+2'
           cache: maven
           cache-dependency-path: |
             bindings/java/pom.xml
             bindings/spring-boot-starter/pom.xml
 
       - name: Install core library locally
-        run: mvn -B -q install -DskipTests -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
+        run: $GITHUB_WORKSPACE/mvnw -B -q install -DskipTests -Dmaven.javadoc.skip=true -Dmaven.source.skip=true
         working-directory: bindings/java
 
       - name: Generate Javadoc
         shell: bash
         run: |
-          (cd bindings/java && mvn -B -q javadoc:javadoc)
-          (cd bindings/spring-boot-starter && mvn -B -q javadoc:javadoc)
+          (cd bindings/java && $GITHUB_WORKSPACE/mvnw -B -q javadoc:javadoc)
+          (cd bindings/spring-boot-starter && $GITHUB_WORKSPACE/mvnw -B -q javadoc:javadoc)
           rm -rf site
           mkdir -p site/java site/spring-boot-starter
           cp -R bindings/java/target/reports/apidocs/. site/java/
@@ -61,9 +61,9 @@ jobs:
           </html>
           EOF
 
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
 
@@ -76,4 +76,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
