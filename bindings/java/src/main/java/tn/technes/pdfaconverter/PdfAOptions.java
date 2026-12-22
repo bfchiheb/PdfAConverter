@@ -17,11 +17,15 @@ final class PdfAOptions {
     final String creator;
     final Path ghostscriptPath;
     final Duration timeout;
+    final long maxInputBytes;
+    final long maxOutputBytes;
+    final int maxProcessOutputBytes;
 
     PdfAOptions(PdfALevel level, boolean embedFonts, boolean compress,
                 boolean downsampleImages, int imageDpi, String colorProfile,
                 String title, String author, String subject, String creator,
-                Path ghostscriptPath, Duration timeout) {
+                Path ghostscriptPath, Duration timeout,
+                long maxInputBytes, long maxOutputBytes, int maxProcessOutputBytes) {
         this.level = Objects.requireNonNull(level, "level");
         this.embedFonts = embedFonts;
         this.compress = compress;
@@ -34,5 +38,8 @@ final class PdfAOptions {
         this.creator = creator;
         this.ghostscriptPath = ghostscriptPath;
         this.timeout = Objects.requireNonNull(timeout, "timeout");
+        this.maxInputBytes = maxInputBytes;
+        this.maxOutputBytes = maxOutputBytes;
+        this.maxProcessOutputBytes = maxProcessOutputBytes;
     }
 }

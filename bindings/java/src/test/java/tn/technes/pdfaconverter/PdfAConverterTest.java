@@ -55,7 +55,10 @@ class PdfAConverterTest {
             .subject("Subject")
             .creator("Creator")
             .ghostscriptPath(Path.of("/tmp/gs"))
-            .timeout(Duration.ofSeconds(10));
+            .timeout(Duration.ofSeconds(10))
+            .maxInputBytes(1024)
+            .maxOutputBytes(2048)
+            .maxProcessOutputBytes(4096);
         assertNotNull(builder);
 
         assertThrows(NullPointerException.class, () -> PdfAConverter.builder().level(null));
@@ -65,6 +68,10 @@ class PdfAConverterTest {
         assertThrows(IllegalArgumentException.class, () -> PdfAConverter.builder().timeout(Duration.ZERO));
         assertThrows(IllegalArgumentException.class,
             () -> PdfAConverter.builder().timeout(Duration.ofSeconds(-1)));
+        assertThrows(IllegalArgumentException.class, () -> PdfAConverter.builder().maxInputBytes(-1));
+        assertThrows(IllegalArgumentException.class, () -> PdfAConverter.builder().maxOutputBytes(-1));
+        assertThrows(IllegalArgumentException.class,
+            () -> PdfAConverter.builder().maxProcessOutputBytes(0));
     }
 
     @Test
@@ -133,6 +140,20 @@ class PdfAConverterTest {
             assertThrows(NullPointerException.class, () -> converter.convert(Path.of("in.pdf"), null));
             assertThrows(NullPointerException.class, () -> converter.convert((byte[]) null));
             assertThrows(NullPointerException.class, () -> converter.info(null));
+        }
+    }
+
+    @Test
+    void testInputLimitsFailBeforeLaunchingGhostscript(@TempDir Path tempDir) throws IOException {
+        Path input = tempDir.resolve("input.pdf");
+        Files.write(input, new byte[]{1, 2, 3});
+        try (PdfAConverter converter = PdfAConverter.builder().maxInputBytes(2).build()) {
+            PdfAException fileError = assertThrows(PdfAException.class,
+                () -> converter.convert(input, tempDir.resolve("output.pdf")));
+            assertTrue(fileError.getMessage().contains("Input file exceeds"), fileError.getMessage());
+            PdfAException blobError = assertThrows(PdfAException.class,
+                () -> converter.convert(new byte[]{1, 2, 3}));
+            assertTrue(blobError.getMessage().contains("Input PDF exceeds"), blobError.getMessage());
         }
     }
 
@@ -230,7 +251,7 @@ class PdfAConverterTest {
 
         PdfAOptions options = new PdfAOptions(PdfALevel.PDFA_2B, false, false, true, 200,
             profile.toString(), "Résumé (final)", "Alice", "Archive", "Tests",
-            null, Duration.ofSeconds(30));
+            null, Duration.ofSeconds(30), 0, 0, ProcessRunner.DEFAULT_MAX_CAPTURED_BYTES);
         java.util.List<String> args = GhostscriptArguments.buildConvertCommand(
             Path.of("/usr/bin/gs"), Path.of("input.pdf"), Path.of("output.pdf"),
             Path.of("prefix.ps"), options, icc);
@@ -247,7 +268,8 @@ class PdfAConverterTest {
         assertTrue(docInfo.contains("/DOCINFO pdfmark"));
 
         PdfAOptions defaults = new PdfAOptions(PdfALevel.PDFA_1B, true, true, false, 150,
-            null, null, null, null, null, null, Duration.ofSeconds(30));
+            null, null, null, null, null, null, Duration.ofSeconds(30),
+            0, 0, ProcessRunner.DEFAULT_MAX_CAPTURED_BYTES);
         java.util.List<String> defaultArgs = GhostscriptArguments.buildConvertCommand(
             Path.of("gs"), Path.of("in.pdf"), Path.of("out.pdf"), Path.of("prefix.ps"),
             defaults, icc);
