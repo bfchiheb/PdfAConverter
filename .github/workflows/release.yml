@@ -31,7 +31,7 @@ jobs:
             conformance-tests/pom.xml
 
       - name: Verify and install core
-        run: $GITHUB_WORKSPACE/mvnw -B clean verify
+        run: $GITHUB_WORKSPACE/mvnw -B clean install
         working-directory: bindings/java
 
       - name: Run integration tests
