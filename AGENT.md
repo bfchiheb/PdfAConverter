@@ -42,29 +42,40 @@ examples/spring-boot-basic/ # Runnable Spring Boot example
 - `PdfMetadataReader` uses Apache PDFBox and secure XML parsing for Info/XMP
   metadata and declared PDF/A level.
 - Independent operations may run concurrently; close waits for active operations.
+- `PdfAConverter.readInfo(Path)` provides stateless PDFBox metadata inspection.
+- `PdfAException` carries a stable `PdfAErrorCode` while preserving message-only
+  constructors for compatibility.
+- Optional builder limits (`maxInputBytes`, `maxOutputBytes`,
+  `maxProcessOutputBytes`) default to unlimited/current behavior; timeout default
+  remains 60 seconds.
+- `japicmp` runs at `verify` against the published `0.1.0` public API.
 
 ## Quality gates
 
-- Core unit tests: `mvn -B -f bindings/java/pom.xml test`
-- Integration tests: `mvn -B -f examples/java-integration/pom.xml test`
-- Starter tests: `mvn -B -f bindings/spring-boot-starter/pom.xml test`
+- Use the Maven wrapper (`./mvnw`, pinned Maven 3.9.12).
+- Build JDK: exact pinned JDK 25; artifacts target Java 11/17 with `maven.compiler.release`.
+- Core: `./mvnw -B -f bindings/java/pom.xml clean verify` (unit tests, Javadoc, japicmp against 0.1.0 public API)
+- Integration: `./mvnw -B -f examples/java-integration/pom.xml test`
+- Starter: `./mvnw -B -f bindings/spring-boot-starter/pom.xml test`
 - veraPDF conformance: install core, then
-  `mvn -B -f conformance-tests/pom.xml test`
-- Cross-platform Java CI on Linux, macOS, and Windows across Java 11/17/21/25
-  (starter on 17/21/25).
-- Spring Boot compatibility matrix against Boot 4.0.x, 4.1.x, and 4.2.x.
+  `./mvnw -B -f conformance-tests/pom.xml test` (requires `icc-profiles-free`)
+- Supply chain: CycloneDX runtime SBOM, license allowlist check and OSV API scan
+  run in CI. GitHub Actions are pinned by commit SHA and maintained by Dependabot.
+- Spring Boot compatibility matrix uses pinned patch versions (4.0.11, 4.1.4,
+  4.2.1); update explicitly rather than resolving latest at runtime.
 
 VeraPDF is a test-scoped dependency in the non-published `conformance-tests`
 module only. Never add it to runtime dependencies.
 
 ## Development
 
-Prerequisites: JDK 25, Maven 3.8+, Ghostscript 10.x and ICC profiles.
+Prerequisites: JDK 25, pinned Maven wrapper, Ghostscript 10.x, ICC profiles
+(`icc-profiles-free` for conformance).
 
 ```bash
-mvn -B -f bindings/java/pom.xml clean install
-mvn -B -f examples/java-integration/pom.xml test
-mvn -B -f conformance-tests/pom.xml test
+./mvnw -B -f bindings/java/pom.xml clean verify
+./mvnw -B -f examples/java-integration/pom.xml test
+./mvnw -B -f conformance-tests/pom.xml test
 ```
 
 Coding rules:

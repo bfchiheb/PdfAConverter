@@ -116,7 +116,7 @@ try (PdfAConverter converter = PdfAConverter.builder()
 | Builder option | Default | Description |
 |---|---|---|
 | `level(PdfALevel)` | `PDFA_2B` | Target PDF/A level: `1b`, `2b`, or `3b` are supported by Ghostscript |
-| `embedFonts(boolean)` | `true` | Pass explicit `EmbedAllFonts` setting |
+| `embedFonts(boolean)` | `true` | Pass explicit `EmbedAllFonts` setting; leave enabled for PDF/A archival output |
 | `compress(boolean)` | `true` | Enable page/image compression; does not change resolution |
 | `downsampleImages(boolean)` | `false` | Downsample color, grayscale, and monochrome images |
 | `imageDpi(int)` | `150` | Downsampling resolution, accepted range 36–2400 |
@@ -124,15 +124,30 @@ try (PdfAConverter converter = PdfAConverter.builder()
 | `ghostscriptPath(Path)` | auto-detect | Explicit Ghostscript executable |
 | `title/author/subject/creator` | unset | Document metadata |
 | `timeout(Duration)` | 60 seconds | Maximum Ghostscript execution time |
+| `maxInputBytes(long)` | `0` (unlimited) | Optional maximum input size for files and byte arrays |
+| `maxOutputBytes(long)` | `0` (unlimited) | Optional maximum converted output size |
+| `maxProcessOutputBytes(int)` | 1 MiB | Maximum captured stdout/stderr bytes per stream |
 
 Image downsampling is disabled by default to avoid silent quality loss in
 archival output. When enabled, the configured DPI applies to color, grayscale,
 and monochrome images.
 
+`embedFonts(false)` remains available for compatibility, but PDF/A normally
+requires embedded fonts. Leave it enabled unless the caller has independently
+verified the resulting document.
+
+Resource limits are opt-in and preserve existing unlimited defaults. For
+untrusted documents, also apply operating-system/container CPU and memory limits
+around Ghostscript.
+
 ### Error handling and output behavior
 
 - Null arguments throw `NullPointerException`; operations after `close()` throw
   `IllegalStateException`; conversion/info failures throw `PdfAException`.
+- `PdfAException.errorCode()` returns a stable `PdfAErrorCode` such as
+  `INPUT_NOT_FOUND`, `INVALID_PDF`, `GHOSTSCRIPT_TIMEOUT`,
+  `GHOSTSCRIPT_FAILED`, `OUTPUT_NOT_WRITABLE`, `CONFIGURATION`, or `IO`.
+  Existing constructors remain compatible and default to `UNKNOWN`.
 - Independent operations on one converter may run concurrently. `close()` is
   idempotent and waits for active operations.
 - Ghostscript is always invoked directly with an argument list; no shell is
@@ -157,6 +172,13 @@ int pages = info.pages();
 PdfALevel declaredLevel = info.pdfALevel(); // declared metadata, not validation
 ```
 
+Stateless metadata inspection is also available without creating a converter or
+requiring Ghostscript:
+
+```java
+InfoResult info = PdfAConverter.readInfo(Path.of("document.pdf"));
+```
+
 ## Spring Boot 4 starter
 
 See [`bindings/spring-boot-starter/README.md`](bindings/spring-boot-starter/README.md).
@@ -168,31 +190,34 @@ BOM controls runtime versions.
 ## Building and testing
 
 ```bash
-# Core unit tests and local install
-mvn -f bindings/java/pom.xml clean install
+# Core unit tests, local install and API compatibility check
+./mvnw -f bindings/java/pom.xml clean verify
 
 # Integration tests (requires Ghostscript)
-mvn -f examples/java-integration/pom.xml test
+./mvnw -f examples/java-integration/pom.xml test
 
 # Starter tests
-mvn -f bindings/spring-boot-starter/pom.xml test
+./mvnw -f bindings/spring-boot-starter/pom.xml test
 
 # Spring Boot example
-mvn -f examples/spring-boot-basic/pom.xml spring-boot:run \
+./mvnw -f examples/spring-boot-basic/pom.xml spring-boot:run \
   -Dspring-boot.run.arguments="../java-integration/src/test/resources/dev-example.pdf /tmp/out.pdf"
 ```
 
 Conformance tests use veraPDF through its Java API in a non-published test
 module. veraPDF is a test-scoped dependency only and never enters the runtime
-artifacts:
+artifacts. The suite requires Ghostscript and the `icc-profiles-free` package
+(for Gray and CMYK profile fixtures):
 
 ```bash
-mvn -f bindings/java/pom.xml install -DskipTests
-mvn -f conformance-tests/pom.xml test
+./mvnw -f bindings/java/pom.xml install -DskipTests
+./mvnw -f conformance-tests/pom.xml test
 ```
 
-CI also tests the library on Java 11, 17, 21, and 25, and the starter against
-Spring Boot 4.0.x, 4.1.x, and 4.2.x.
+The Maven wrapper pins Maven 3.9.12. CI also generates CycloneDX runtime SBOMs,
+checks runtime licenses against an allowlist, and queries OSV for known
+vulnerabilities. Java 11, 17, 21, and 25 are tested, and the starter is tested
+against pinned Spring Boot 4.0.x, 4.1.x, and 4.2.x patch releases.
 
 ## Repository layout
 

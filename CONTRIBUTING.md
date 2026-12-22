@@ -29,16 +29,16 @@ Prerequisites:
 
 - JDK 25 for building (artifacts target Java 11 for the core and Java 17 for the
   starter)
-- Maven 3.8+
 - Ghostscript 10.x on `PATH` (its ICC profiles are needed for conversion)
+- `icc-profiles-free` for the full veraPDF conformance profile matrix
 
-Build and test:
+Build and test with the pinned Maven wrapper:
 
 ```bash
-mvn -B -f bindings/java/pom.xml clean install
-mvn -B -f examples/java-integration/pom.xml test
-mvn -B -f bindings/spring-boot-starter/pom.xml test
-mvn -B -f conformance-tests/pom.xml test
+./mvnw -B -f bindings/java/pom.xml clean verify
+./mvnw -B -f examples/java-integration/pom.xml test
+./mvnw -B -f bindings/spring-boot-starter/pom.xml test
+./mvnw -B -f conformance-tests/pom.xml test
 ```
 
 ## Guidelines

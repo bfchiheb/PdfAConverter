@@ -23,6 +23,9 @@ third-party components are used at runtime or during testing.
 - Usage: PDF/A conformance verification in the non-published
   `conformance-tests` module only. veraPDF is never included in the runtime
   classpath or deployed artifacts.
+- The CI conformance environment also installs the `icc-profiles-free` package
+  to supply Gray and CMYK profile fixtures; those profiles are not redistributed
+  with this project.
 
 ## External runtime executable
 
