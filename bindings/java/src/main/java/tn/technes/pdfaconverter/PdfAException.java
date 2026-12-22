@@ -1,8 +1,7 @@
 package tn.technes.pdfaconverter;
 
 /**
- * Exception thrown when a PDF/A operation fails or the native library cannot
- * be loaded.
+ * Exception thrown when a PDF/A operation fails.
  */
 public class PdfAException extends RuntimeException {
     private static final long serialVersionUID = 1L;

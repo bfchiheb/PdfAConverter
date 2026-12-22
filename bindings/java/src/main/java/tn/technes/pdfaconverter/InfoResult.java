@@ -103,9 +103,11 @@ public final class InfoResult {
     }
 
     /**
-     * Returns the detected PDF/A level.
+     * Returns the PDF/A level declared by the document metadata.
      *
-     * @return PDF/A level, or {@code null} if unknown
+     * <p>This value is read from XMP metadata and does not certify conformance.
+     *
+     * @return declared PDF/A level, or {@code null} if unknown
      */
     public PdfALevel pdfALevel() {
         return pdfALevel;

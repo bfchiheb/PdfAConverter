@@ -42,6 +42,8 @@ class PdfAConverterAutoConfigurationTest {
             assertEquals(PdfALevel.PDFA_2B, properties.getLevel());
             assertTrue(properties.isEmbedFonts());
             assertTrue(properties.isCompress());
+            assertFalse(properties.isDownsampleImages());
+            assertEquals(PdfAConverter.DEFAULT_IMAGE_DPI, properties.getImageDpi());
             assertNull(properties.getColorProfile());
             assertNull(properties.getTitle());
             assertNull(properties.getAuthor());
@@ -67,6 +69,8 @@ class PdfAConverterAutoConfigurationTest {
             "pdfaconverter.level=3b",
             "pdfaconverter.embed-fonts=false",
             "pdfaconverter.compress=false",
+            "pdfaconverter.downsample-images=true",
+            "pdfaconverter.image-dpi=200",
             "pdfaconverter.color-profile=/opt/profiles/srgb.icc",
             "pdfaconverter.title=Spring Boot Report",
             "pdfaconverter.author=Alice",
@@ -78,6 +82,8 @@ class PdfAConverterAutoConfigurationTest {
             assertEquals(PdfALevel.PDFA_3B, properties.getLevel());
             assertFalse(properties.isEmbedFonts());
             assertFalse(properties.isCompress());
+            assertTrue(properties.isDownsampleImages());
+            assertEquals(200, properties.getImageDpi());
             assertEquals("/opt/profiles/srgb.icc", properties.getColorProfile());
             assertEquals("Spring Boot Report", properties.getTitle());
             assertEquals("Alice", properties.getAuthor());

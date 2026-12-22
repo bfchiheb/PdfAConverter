@@ -298,7 +298,7 @@ class PdfAConverterIntegrationTest {
         String version = PdfAConverter.version();
         assertNotNull(version);
         assertFalse(version.isEmpty());
-        assertTrue(version.matches("\\d+\\.\\d+\\.\\d+"),
+        assertTrue(version.matches("\\d+\\.\\d+\\.\\d+([.-].+)?"),
             "Version should be semver, got: " + version);
     }
 }

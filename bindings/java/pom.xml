@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>PDF/A Converter</name>
-    <description>Java binding for the PDF/A conversion library</description>
+    <description>Pure Java PDF/A converter backed by Ghostscript</description>
     <url>https://github.com/bfchiheb/PdfAConverter</url>
 
     <licenses>
@@ -42,14 +42,10 @@
     </issueManagement>
 
     <properties>
-        <maven.compiler.source>11</maven.compiler.source>
-        <maven.compiler.target>11</maven.compiler.target>
+        <maven.compiler.release>11</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <jna.version>5.14.0</jna.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
         <junit.version>5.10.2</junit.version>
-        <pdfa.native.platform>unsupported</pdfa.native.platform>
-        <pdfa.native.library>__unsupported__</pdfa.native.library>
-        <pdfa.native.bundle.dir>${project.build.directory}/native-resources</pdfa.native.bundle.dir>
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
@@ -58,9 +54,9 @@
 
     <dependencies>
         <dependency>
-            <groupId>net.java.dev.jna</groupId>
-            <artifactId>jna</artifactId>
-            <version>${jna.version}</version>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
 
         <dependency>
@@ -75,20 +71,7 @@
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
-            </resource>
-            <!-- Local builds: automatically bundle the current platform's native
-                 library built by `cargo build release -p pdfa-ffi`. -->
-            <resource>
-                <directory>${project.basedir}/../../target/release</directory>
-                <targetPath>${pdfa.native.platform}</targetPath>
-                <includes>
-                    <include>${pdfa.native.library}</include>
-                </includes>
-            </resource>
-            <!-- CI/release bundle: all platform libraries staged by the
-                 cross-platform workflow (override with -Dpdfa.native.bundle.dir). -->
-            <resource>
-                <directory>${pdfa.native.bundle.dir}</directory>
+                <filtering>true</filtering>
             </resource>
         </resources>
         <plugins>
@@ -130,71 +113,6 @@
     </build>
 
     <profiles>
-        <profile>
-            <id>native-linux-x86-64</id>
-            <activation>
-                <os>
-                    <name>Linux</name>
-                    <arch>amd64</arch>
-                </os>
-            </activation>
-            <properties>
-                <pdfa.native.platform>linux-x86-64</pdfa.native.platform>
-                <pdfa.native.library>libpdfa_ffi.so</pdfa.native.library>
-            </properties>
-        </profile>
-        <profile>
-            <id>native-linux-aarch64</id>
-            <activation>
-                <os>
-                    <name>Linux</name>
-                    <arch>aarch64</arch>
-                </os>
-            </activation>
-            <properties>
-                <pdfa.native.platform>linux-aarch64</pdfa.native.platform>
-                <pdfa.native.library>libpdfa_ffi.so</pdfa.native.library>
-            </properties>
-        </profile>
-        <profile>
-            <id>native-darwin-x86-64</id>
-            <activation>
-                <os>
-                    <name>Mac OS X</name>
-                    <arch>x86_64</arch>
-                </os>
-            </activation>
-            <properties>
-                <pdfa.native.platform>darwin-x86-64</pdfa.native.platform>
-                <pdfa.native.library>libpdfa_ffi.dylib</pdfa.native.library>
-            </properties>
-        </profile>
-        <profile>
-            <id>native-darwin-aarch64</id>
-            <activation>
-                <os>
-                    <name>Mac OS X</name>
-                    <arch>aarch64</arch>
-                </os>
-            </activation>
-            <properties>
-                <pdfa.native.platform>darwin-aarch64</pdfa.native.platform>
-                <pdfa.native.library>libpdfa_ffi.dylib</pdfa.native.library>
-            </properties>
-        </profile>
-        <profile>
-            <id>native-win32-x86-64</id>
-            <activation>
-                <os>
-                    <family>windows</family>
-                    <arch>amd64</arch>
-                </os>
-            </activation>
-            <properties>
-                <pdfa.native.platform>win32-x86-64</pdfa.native.platform>
-                <pdfa.native.library>pdfa_ffi.dll</pdfa.native.library>
-            </properties>
-        </profile>
         <profile>
             <id>release</id>
             <build>
