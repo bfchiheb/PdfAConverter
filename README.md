@@ -31,8 +31,7 @@ level declared by XMP metadata, not a validation result.
 
 ## Requirements
 
-- **Runtime:** Java 11 or newer for `pdfa-converter`; Java 17 or newer for the
-  Spring Boot starter.
+- **Runtime:** Java 17 or newer for both `pdfa-converter` and the Spring Boot starter.
 - **Build:** JDK 25 and Maven 3.8+.
 - **Ghostscript:** required for conversion and normally available as `gs` on
   `PATH` or `gswin64c.exe` on Windows. Tested with Ghostscript 10.x.
@@ -216,7 +215,7 @@ artifacts. The suite requires Ghostscript and the `icc-profiles-free` package
 
 The Maven wrapper pins Maven 3.9.12. CI also generates CycloneDX runtime SBOMs,
 checks runtime licenses against an allowlist, and queries OSV for known
-vulnerabilities. Java 11, 17, 21, and 25 are tested, and the starter is tested
+vulnerabilities. Java 17, 21, and 25 are tested, and the starter is tested
 against pinned Spring Boot 4.0.x, 4.1.x, and 4.2.x patch releases.
 
 ## Repository layout

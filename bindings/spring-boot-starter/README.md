@@ -10,7 +10,7 @@ Spring Boot 4 auto-configuration for the pure-Java `pdfa-converter` library.
 - Ghostscript installed on `PATH`, configured through `GS_PATH`, or supplied with
   `pdfaconverter.ghostscript-path`
 
-The core `pdfa-converter` artifact remains Spring-free and Java 11 compatible.
+The core `pdfa-converter` artifact remains Spring-free and requires Java 17.
 The released `0.1.0` starter is the previous Spring Boot 3 line.
 
 ### Spring Boot 4 compatibility
