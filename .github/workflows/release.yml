@@ -9,8 +9,65 @@ permissions:
   contents: read
 
 jobs:
+  preflight:
+    name: Release preflight checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Ghostscript and ICC profiles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript icc-profiles-free
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '25.0.5.1+2'
+          cache: maven
+          cache-dependency-path: |
+            bindings/java/pom.xml
+            bindings/spring-boot-starter/pom.xml
+            conformance-tests/pom.xml
+
+      - name: Verify and install core
+        run: $GITHUB_WORKSPACE/mvnw -B clean verify
+        working-directory: bindings/java
+
+      - name: Run integration tests
+        run: $GITHUB_WORKSPACE/mvnw -B test
+        working-directory: examples/java-integration
+
+      - name: Test and install starter
+        run: $GITHUB_WORKSPACE/mvnw -B install
+        working-directory: bindings/spring-boot-starter
+
+      - name: Run veraPDF conformance suite
+        run: $GITHUB_WORKSPACE/mvnw -B test
+        working-directory: conformance-tests
+
+      - name: Generate runtime SBOMs
+        run: |
+          $GITHUB_WORKSPACE/mvnw -B -q -f bindings/java/pom.xml \
+            org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
+            -DoutputFormat=json -DincludeTestScope=false -DoutputName=bom
+          $GITHUB_WORKSPACE/mvnw -B -q -f bindings/spring-boot-starter/pom.xml \
+            org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
+            -DoutputFormat=json -DincludeTestScope=false -DoutputName=bom
+
+      - name: Check runtime dependency licenses
+        run: |
+          python3 scripts/check-sbom-licenses.py bindings/java/target/bom.json
+          python3 scripts/check-sbom-licenses.py bindings/spring-boot-starter/target/bom.json
+
+      - name: Scan runtime SBOMs for known vulnerabilities
+        run: |
+          python3 scripts/osv-scan-sbom.py bindings/java/target/bom.json
+          python3 scripts/osv-scan-sbom.py bindings/spring-boot-starter/target/bom.json
+
   publish:
     name: Publish to Maven Central
+    needs: preflight
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

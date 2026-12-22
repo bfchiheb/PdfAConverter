@@ -4,8 +4,8 @@ A pure-Java library for converting PDF files to PDF/A-1b, PDF/A-2b, and PDF/A-3b
 using an externally installed Ghostscript executable. The library also reads PDF
 metadata and basic document information with Apache PDFBox.
 
-> **Release status:** `0.1.0` is the legacy Rust/JNA implementation. The
-> pure-Java `0.2.0-SNAPSHOT` line is under development in this repository.
+> **Release status:** `0.2.0` is the pure-Java release. `0.1.0` is the legacy
+> Rust/JNA implementation with CLI and native artifacts.
 
 ## Features
 
@@ -32,7 +32,7 @@ level declared by XMP metadata, not a validation result.
 ## Requirements
 
 - **Runtime:** Java 17 or newer for both `pdfa-converter` and the Spring Boot starter.
-- **Build:** JDK 25 and Maven 3.8+.
+- **Build:** JDK 25 and the included Maven wrapper (Maven 3.9.12).
 - **Ghostscript:** required for conversion and normally available as `gs` on
   `PATH` or `gswin64c.exe` on Windows. Tested with Ghostscript 10.x.
 - **ICC profile:** a valid sRGB profile is auto-detected from Ghostscript/common
@@ -42,18 +42,13 @@ Ghostscript is not bundled by this project. See the licensing section below.
 
 ## Installation
 
-The pure-Java `0.2.0` release is not yet published. Build and install the local
-snapshot:
-
-```bash
-mvn -f bindings/java/pom.xml clean install
-```
+The pure-Java `0.2.0` release is published to Maven Central:
 
 ```xml
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
@@ -63,8 +58,14 @@ Spring Boot starter:
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
+```
+
+To build the current development snapshot from source:
+
+```bash
+./mvnw -f bindings/java/pom.xml clean install
 ```
 
 ## Java usage

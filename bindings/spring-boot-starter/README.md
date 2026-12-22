@@ -24,14 +24,13 @@ Spring Boot lines must upgrade Spring Boot to obtain upstream security fixes.
 
 ## Dependency
 
-The pure-Java `0.2.0` starter is currently available from this repository as
-`0.2.0-SNAPSHOT`:
+The pure-Java `0.2.0` starter is published alongside the core library:
 
 ```xml
 <dependency>
     <groupId>tn.technes</groupId>
     <artifactId>pdfa-converter-spring-boot-starter</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
