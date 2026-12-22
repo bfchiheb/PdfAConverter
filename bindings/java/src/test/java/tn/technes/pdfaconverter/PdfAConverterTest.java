@@ -355,6 +355,25 @@ class PdfAConverterTest {
     }
 
     @Test
+    void testBareRelativeOutputPathInChildJvm(@TempDir Path tempDir) throws Exception {
+        Files.write(tempDir.resolve("input.pdf"), new byte[]{1, 2, 3});
+        String executable = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT)
+            .contains("win") ? "java.exe" : "java";
+        Process process = new ProcessBuilder(
+            Path.of(System.getProperty("java.home"), "bin", executable).toString(),
+            "-cp", System.getProperty("java.class.path"),
+            RelativePathProbe.class.getName(),
+            "input.pdf", "output.pdf")
+            .directory(tempDir.toFile())
+            .redirectErrorStream(true)
+            .start();
+        byte[] processOutput = process.getInputStream().readAllBytes();
+        int exit = process.waitFor();
+        assertEquals(0, exit, new String(processOutput, StandardCharsets.UTF_8));
+        assertTrue(Files.isRegularFile(tempDir.resolve("output.pdf")));
+    }
+
+    @Test
     void testGhostscriptLocatorExplicitPath(@TempDir Path tempDir) throws IOException {
         Path fakeGs = tempDir.resolve("gs");
         Files.write(fakeGs, new byte[]{1});
