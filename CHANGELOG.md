@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Non-published `conformance-tests` module using veraPDF 1.30.4 directly through its Java API, including negative controls and in-memory conversion validation.
 - Spring Boot starter properties `pdfaconverter.downsample-images` (default false) and `pdfaconverter.image-dpi` (default 150).
 - `PdfAConverter.Builder.timeout(Duration)` with a 60-second default.
+- Optional builder limits `maxInputBytes`, `maxOutputBytes`, and `maxProcessOutputBytes`; defaults preserve unlimited/current behavior.
+- Stateless `PdfAConverter.readInfo(Path)` API for metadata extraction without converter lifecycle or Ghostscript.
+- Stable `PdfAErrorCode` values exposed by `PdfAException.errorCode()`; existing constructors remain compatible.
+- japicmp API compatibility verification against the published `0.1.0` public API.
+- Expanded veraPDF coverage for Unicode metadata, Gray/CMYK profiles, annotations/forms/attachments, malformed input and disabled font embedding.
 - Spring Boot 4 starter CI compatibility matrix against the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`.
 
 ### Changed
@@ -21,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Converted output is staged in the destination directory and atomically replaces the target only after success; failed conversions preserve existing output.
 - `InfoResult.pdfALevel()` is documented as the metadata-declared level, not a validation result.
 - CI builds with JDK 25, runs Java/OS/JDK and Spring Boot compatibility matrices, and runs a dedicated veraPDF conformance job.
+- CI supply chain hardening: pinned GitHub Action SHAs and exact build JDK, Maven 3.9.12 wrapper, Dependabot updates, CycloneDX runtime SBOMs, runtime license allowlist checks, OSV vulnerability scanning and pinned Spring Boot compatibility patch versions.
 - Migrated the Spring Boot starter and example to Spring Boot `4.2.1` (Spring Framework `7.1.1`). Spring Boot dependencies are `provided` so the consuming application's Boot BOM controls runtime versions; the released `0.1.0` starter remains the Spring Boot 3 line.
 - Bumped development artifacts and examples to `0.2.0-SNAPSHOT` after the `0.1.0` release.
 
