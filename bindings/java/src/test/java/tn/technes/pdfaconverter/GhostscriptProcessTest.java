@@ -38,6 +38,42 @@ class GhostscriptProcessTest {
     }
 
     @Test
+    void testOutputLimitPreventsPublicationAndPreservesExistingOutput(@TempDir Path tempDir)
+        throws IOException {
+        String script = "#!/bin/sh\n"
+            + "output=''\n"
+            + "for arg in \"$@\"; do case \"$arg\" in -sOutputFile=*) output=\"${arg#-sOutputFile=}\";; esac; done\n"
+            + "printf '0123456789' > \"$output\"\n"
+            + "exit 0\n";
+        Fixture fixture = fixture(tempDir, script);
+        Path output = tempDir.resolve("output.pdf");
+        Files.write(output, "previous".getBytes(StandardCharsets.UTF_8));
+
+        try (PdfAConverter converter = PdfAConverter.builder()
+            .ghostscriptPath(fixture.ghostscript)
+            .colorProfile(fixture.profile.toString())
+            .maxOutputBytes(5)
+            .build()) {
+            PdfAException error = assertThrows(PdfAException.class,
+                () -> converter.convert(fixture.input, output));
+            assertTrue(error.getMessage().contains("Converted output exceeds"), error.getMessage());
+        }
+
+        assertEquals("previous", new String(Files.readAllBytes(output), StandardCharsets.UTF_8));
+        assertDirectoryEntries(tempDir, "input.pdf", "output.pdf", "gs", "profile.icc");
+    }
+
+    @Test
+    void testProcessOutputCaptureIsBounded() {
+        ProcessRunner.Result result = ProcessRunner.run(
+            java.util.Arrays.asList("/bin/sh", "-c", "printf '0123456789' >&2"),
+            Duration.ofSeconds(5), 4);
+        assertEquals(0, result.exitCode);
+        assertTrue(result.stderr.startsWith("0123"), result.stderr);
+        assertTrue(result.stderr.contains("output truncated"), result.stderr);
+    }
+
+    @Test
     void testTimeoutStopsGhostscriptAndFails(@TempDir Path tempDir) throws IOException {
         Fixture fixture = fixture(tempDir, "#!/bin/sh\nsleep 10\n");
 

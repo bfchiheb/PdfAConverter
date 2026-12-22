@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 final class ProcessRunner {
-    private static final int MAX_CAPTURED_BYTES = 1024 * 1024;
+    static final int DEFAULT_MAX_CAPTURED_BYTES = 1024 * 1024;
     private static final Duration DRAIN_GRACE = Duration.ofSeconds(5);
 
     private ProcessRunner() {
@@ -41,6 +41,10 @@ final class ProcessRunner {
     }
 
     static Result run(List<String> command, Duration timeout) {
+        return run(command, timeout, DEFAULT_MAX_CAPTURED_BYTES);
+    }
+
+    static Result run(List<String> command, Duration timeout, int maxCapturedBytes) {
         Process process;
         try {
             process = new ProcessBuilder(command).start();
@@ -50,8 +54,10 @@ final class ProcessRunner {
         }
 
         ExecutorService executor = Executors.newFixedThreadPool(2, daemonThreadFactory());
-        Future<byte[]> stdout = executor.submit(new StreamDrainer(process.getInputStream()));
-        Future<byte[]> stderr = executor.submit(new StreamDrainer(process.getErrorStream()));
+        Future<byte[]> stdout = executor.submit(
+            new StreamDrainer(process.getInputStream(), maxCapturedBytes));
+        Future<byte[]> stderr = executor.submit(
+            new StreamDrainer(process.getErrorStream(), maxCapturedBytes));
         try {
             boolean finished;
             try {
@@ -128,9 +134,11 @@ final class ProcessRunner {
 
     private static final class StreamDrainer implements Callable<byte[]> {
         private final InputStream input;
+        private final int maxBytes;
 
-        StreamDrainer(InputStream input) {
+        StreamDrainer(InputStream input, int maxBytes) {
             this.input = input;
+            this.maxBytes = maxBytes;
         }
 
         @Override
@@ -141,9 +149,13 @@ final class ProcessRunner {
             try (InputStream stream = input) {
                 int read;
                 while ((read = stream.read(buffer)) != -1) {
-                    int remaining = MAX_CAPTURED_BYTES - captured.size();
+                    int remaining = maxBytes - captured.size();
                     if (remaining > 0) {
-                        captured.write(buffer, 0, Math.min(read, remaining));
+                        int toWrite = Math.min(read, remaining);
+                        captured.write(buffer, 0, toWrite);
+                        if (toWrite < read) {
+                            truncated = true;
+                        }
                     } else {
                         truncated = true;
                     }

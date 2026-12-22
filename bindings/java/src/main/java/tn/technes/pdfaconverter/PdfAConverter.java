@@ -111,6 +111,9 @@ public final class PdfAConverter implements AutoCloseable {
         private String creator;
         private String ghostscriptPath;
         private Duration timeout = DEFAULT_TIMEOUT;
+        private long maxInputBytes;
+        private long maxOutputBytes;
+        private int maxProcessOutputBytes = ProcessRunner.DEFAULT_MAX_CAPTURED_BYTES;
 
         Builder() {
         }
@@ -264,6 +267,51 @@ public final class PdfAConverter implements AutoCloseable {
         }
 
         /**
+         * Sets the maximum accepted input PDF size.
+         *
+         * @param maxInputBytes maximum bytes, or {@code 0} for unlimited (default)
+         * @return this builder
+         * @throws IllegalArgumentException if negative
+         */
+        public Builder maxInputBytes(long maxInputBytes) {
+            if (maxInputBytes < 0) {
+                throw new IllegalArgumentException("maxInputBytes must not be negative");
+            }
+            this.maxInputBytes = maxInputBytes;
+            return this;
+        }
+
+        /**
+         * Sets the maximum accepted converted output size.
+         *
+         * @param maxOutputBytes maximum bytes, or {@code 0} for unlimited (default)
+         * @return this builder
+         * @throws IllegalArgumentException if negative
+         */
+        public Builder maxOutputBytes(long maxOutputBytes) {
+            if (maxOutputBytes < 0) {
+                throw new IllegalArgumentException("maxOutputBytes must not be negative");
+            }
+            this.maxOutputBytes = maxOutputBytes;
+            return this;
+        }
+
+        /**
+         * Sets the maximum captured stdout/stderr size per stream.
+         *
+         * @param maxProcessOutputBytes positive byte limit, default 1 MiB
+         * @return this builder
+         * @throws IllegalArgumentException if zero or negative
+         */
+        public Builder maxProcessOutputBytes(int maxProcessOutputBytes) {
+            if (maxProcessOutputBytes <= 0) {
+                throw new IllegalArgumentException("maxProcessOutputBytes must be positive");
+            }
+            this.maxProcessOutputBytes = maxProcessOutputBytes;
+            return this;
+        }
+
+        /**
          * Creates a converter with the configured options.
          *
          * @return a new converter instance
@@ -272,7 +320,8 @@ public final class PdfAConverter implements AutoCloseable {
             PdfAOptions options = new PdfAOptions(
                 level, embedFonts, compress, downsampleImages, imageDpi,
                 colorProfile, title, author, subject, creator,
-                ghostscriptPath == null ? null : Path.of(ghostscriptPath), timeout);
+                ghostscriptPath == null ? null : Path.of(ghostscriptPath), timeout,
+                maxInputBytes, maxOutputBytes, maxProcessOutputBytes);
             return new PdfAConverter(options);
         }
     }
@@ -305,6 +354,17 @@ public final class PdfAConverter implements AutoCloseable {
         if (!Files.isRegularFile(input)) {
             throw new PdfAException("Input file not found: " + input);
         }
+        if (options.maxInputBytes > 0) {
+            try {
+                long size = Files.size(input);
+                if (size > options.maxInputBytes) {
+                    throw new PdfAException("Input file exceeds configured limit of "
+                        + options.maxInputBytes + " bytes: " + size + " bytes");
+                }
+            } catch (IOException e) {
+                throw new PdfAException("Failed to inspect input file size: " + e.getMessage(), e);
+            }
+        }
         if (!options.level.isGhostscriptSupported()) {
             throw new PdfAException(
                 "The Ghostscript backend only supports PDF/A-1b, PDF/A-2b, and PDF/A-3b "
@@ -327,7 +387,8 @@ public final class PdfAConverter implements AutoCloseable {
             try (OutputTransaction transaction = OutputTransaction.open(input, output)) {
                 List<String> command = GhostscriptArguments.buildConvertCommand(
                     ghostscript, input, transaction.stagedPath(), prefix, options, icc);
-                ProcessRunner.Result result = ProcessRunner.run(command, options.timeout);
+                ProcessRunner.Result result = ProcessRunner.run(
+                    command, options.timeout, options.maxProcessOutputBytes);
                 if (result.timedOut) {
                     throw new PdfAException(result.stderr);
                 }
@@ -338,6 +399,7 @@ public final class PdfAConverter implements AutoCloseable {
                         : String.join("; ", messages);
                     throw new PdfAException("Conversion failed: " + detail);
                 }
+                checkOutputLimit(transaction.stagedPath());
                 transaction.publish();
                 List<String> warnings = GhostscriptMessages.meaningfulLines(result.stderr);
                 return new ConversionResult(output.toString(), warnings);
@@ -350,6 +412,21 @@ public final class PdfAConverter implements AutoCloseable {
                     // Best-effort cleanup.
                 }
             }
+        }
+    }
+
+    private void checkOutputLimit(Path stagedOutput) {
+        if (options.maxOutputBytes <= 0) {
+            return;
+        }
+        try {
+            long size = Files.size(stagedOutput);
+            if (size > options.maxOutputBytes) {
+                throw new PdfAException("Converted output exceeds configured limit of "
+                    + options.maxOutputBytes + " bytes: " + size + " bytes");
+            }
+        } catch (IOException e) {
+            throw new PdfAException("Failed to inspect converted output size: " + e.getMessage(), e);
         }
     }
 
@@ -381,6 +458,10 @@ public final class PdfAConverter implements AutoCloseable {
         try {
             if (input.length == 0) {
                 throw new PdfAException("Invalid PDF: Input PDF data is empty");
+            }
+            if (options.maxInputBytes > 0 && input.length > options.maxInputBytes) {
+                throw new PdfAException("Input PDF exceeds configured limit of "
+                    + options.maxInputBytes + " bytes: " + input.length + " bytes");
             }
             try {
                 temporaryDirectory = Files.createTempDirectory("pdfa-blob-");
