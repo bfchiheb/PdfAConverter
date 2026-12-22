@@ -57,7 +57,8 @@ final class PdfMetadataReader {
         } catch (InvalidPasswordException e) {
             return new InfoResult(-1, null, null, null, null, null, null, Boolean.TRUE, null);
         } catch (IOException e) {
-            throw new PdfAException("Failed to read PDF information from " + input + ": " + e.getMessage(), e);
+            throw new PdfAException(PdfAErrorCode.INVALID_PDF,
+                "Failed to read PDF information from " + input + ": " + e.getMessage(), e);
         }
     }
 

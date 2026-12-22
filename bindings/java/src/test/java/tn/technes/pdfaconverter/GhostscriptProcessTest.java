@@ -30,6 +30,7 @@ class GhostscriptProcessTest {
         try (PdfAConverter converter = fixture.converter(Duration.ofSeconds(5))) {
             PdfAException error = assertThrows(PdfAException.class,
                 () -> converter.convert(fixture.input, output));
+            assertEquals(PdfAErrorCode.GHOSTSCRIPT_FAILED, error.errorCode());
             assertTrue(error.getMessage().contains("simulated failure"), error.getMessage());
         }
 
@@ -56,6 +57,7 @@ class GhostscriptProcessTest {
             .build()) {
             PdfAException error = assertThrows(PdfAException.class,
                 () -> converter.convert(fixture.input, output));
+            assertEquals(PdfAErrorCode.OUTPUT_TOO_LARGE, error.errorCode());
             assertTrue(error.getMessage().contains("Converted output exceeds"), error.getMessage());
         }
 
@@ -81,6 +83,7 @@ class GhostscriptProcessTest {
         try (PdfAConverter converter = fixture.converter(Duration.ofMillis(300))) {
             PdfAException error = assertThrows(PdfAException.class,
                 () -> converter.convert(fixture.input, tempDir.resolve("output.pdf")));
+            assertEquals(PdfAErrorCode.GHOSTSCRIPT_TIMEOUT, error.errorCode());
             assertTrue(error.getMessage().contains("timed out"), error.getMessage());
         }
         long elapsedMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
