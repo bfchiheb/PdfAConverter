@@ -19,9 +19,6 @@ jobs:
         include:
           - platform: linux-x86-64
             os: ubuntu-latest
-            java: '11'
-          - platform: linux-x86-64
-            os: ubuntu-latest
             java: '17'
           - platform: linux-x86-64
             os: ubuntu-latest
@@ -123,12 +120,10 @@ jobs:
         working-directory: examples/java-basic
 
       - name: Install and test Spring Boot starter
-        if: matrix.java != '11'
         run: mvn -B install
         working-directory: bindings/spring-boot-starter
 
       - name: Run Spring Boot example
-        if: matrix.java != '11'
         run: >-
           mvn -B -q spring-boot:run
           "-Dspring-boot.run.arguments=../java-integration/src/test/resources/complex-test.pdf ${{ runner.temp }}/spring-boot-output.pdf"

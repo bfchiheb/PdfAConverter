@@ -27,8 +27,7 @@ in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Prerequisites:
 
-- JDK 25 for building (artifacts target Java 11 for the core and Java 17 for the
-  starter)
+- JDK 25 for building (all runtime artifacts target Java 17)
 - Ghostscript 10.x on `PATH` (its ICC profiles are needed for conversion)
 - `icc-profiles-free` for the full veraPDF conformance profile matrix
 

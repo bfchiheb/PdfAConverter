@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Java library is now pure Java targeting Java 11; the starter targets Java 17. Independent conversions may run concurrently, and `close()` waits for active operations.
+- Java library is now pure Java targeting Java 17, now the minimum runtime for both core and starter; tests use JUnit 6.1.3 and Surefire 3.6.1. Independent conversions may run concurrently, and `close()` waits for active operations.
 - Converted output is staged in the destination directory and atomically replaces the target only after success; failed conversions preserve existing output.
 - `InfoResult.pdfALevel()` is documented as the metadata-declared level, not a validation result.
 - CI builds with JDK 25, runs Java/OS/JDK and Spring Boot compatibility matrices, and runs a dedicated veraPDF conformance job.

@@ -17,7 +17,7 @@ installed Ghostscript executable, with an optional Spring Boot 4 starter.
 ## Repository layout
 
 ```text
-bindings/java/              # Pure-Java pdfa-converter library (Java 11 target)
+bindings/java/              # Pure-Java pdfa-converter library (Java 17 target)
 bindings/spring-boot-starter/ # Boot 4 starter (Java 17 target)
 conformance-tests/          # Non-published veraPDF conformance module
 examples/java-basic/        # Runnable Java example
@@ -53,7 +53,7 @@ examples/spring-boot-basic/ # Runnable Spring Boot example
 ## Quality gates
 
 - Use the Maven wrapper (`./mvnw`, pinned Maven 3.9.12).
-- Build JDK: exact pinned JDK 25; artifacts target Java 11/17 with `maven.compiler.release`.
+- Build JDK: exact pinned JDK 25; runtime artifacts target Java 17 with `maven.compiler.release`.
 - Core: `./mvnw -B -f bindings/java/pom.xml clean verify` (unit tests, Javadoc, japicmp against 0.1.0 public API)
 - Integration: `./mvnw -B -f examples/java-integration/pom.xml test`
 - Starter: `./mvnw -B -f bindings/spring-boot-starter/pom.xml test`
@@ -80,7 +80,7 @@ Prerequisites: JDK 25, pinned Maven wrapper, Ghostscript 10.x, ICC profiles
 
 Coding rules:
 
-- Keep the core library Java 11 compatible and the starter Java 17 compatible.
+- Keep the core library and starter Java 17 compatible.
 - Use `maven.compiler.release`; do not use source/target alone.
 - Document public Java APIs with Javadoc (`doclint: all`).
 - Always pass paths to processes as argument-list entries; never use a shell.
