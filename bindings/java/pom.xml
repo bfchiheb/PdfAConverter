@@ -109,6 +109,45 @@
                     <doclint>all</doclint>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>com.github.siom79.japicmp</groupId>
+                <artifactId>japicmp-maven-plugin</artifactId>
+                <version>1.0.0</version>
+                <configuration>
+                    <oldVersion>
+                        <dependency>
+                            <groupId>tn.technes</groupId>
+                            <artifactId>pdfa-converter</artifactId>
+                            <version>0.1.0</version>
+                            <type>jar</type>
+                        </dependency>
+                    </oldVersion>
+                    <newVersion>
+                        <file>
+                            <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                        </file>
+                    </newVersion>
+                    <parameter>
+                        <accessModifier>public</accessModifier>
+                        <excludes>
+                            <exclude>tn.technes.pdfaconverter.NativeLibrary</exclude>
+                            <exclude>tn.technes.pdfaconverter.NativeLibrary$*</exclude>
+                        </excludes>
+                        <onlyModified>true</onlyModified>
+                        <ignoreMissingClasses>true</ignoreMissingClasses>
+                        <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                        <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
+                    </parameter>
+                </configuration>
+                <executions>
+                    <execution>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>cmp</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 

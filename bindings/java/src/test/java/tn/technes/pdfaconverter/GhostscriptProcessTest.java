@@ -76,6 +76,41 @@ class GhostscriptProcessTest {
     }
 
     @Test
+    void testHardLinkAndSymlinkAliasesAreRejected(@TempDir Path tempDir) throws IOException {
+        Path input = tempDir.resolve("input.pdf");
+        Files.write(input, new byte[]{1, 2, 3});
+        Path hardLink = tempDir.resolve("hard-link.pdf");
+        Path symlink = tempDir.resolve("symbolic-link.pdf");
+        Files.createLink(hardLink, input);
+        Files.createSymbolicLink(symlink, input);
+
+        for (Path alias : java.util.Arrays.asList(hardLink, symlink)) {
+            PdfAException error = assertThrows(PdfAException.class,
+                () -> OutputTransaction.open(input, alias));
+            assertEquals(PdfAErrorCode.CONFIGURATION, error.errorCode());
+            assertTrue(error.getMessage().contains("must be different"), error.getMessage());
+        }
+    }
+
+    @Test
+    void testPermissionsArePreservedOnReplacement(@TempDir Path tempDir) throws IOException {
+        Path input = tempDir.resolve("input.pdf");
+        Path output = tempDir.resolve("output.pdf");
+        Files.write(input, new byte[]{1, 2, 3});
+        Files.write(output, new byte[]{4, 5, 6});
+        Files.setPosixFilePermissions(output, PosixFilePermissions.fromString("rw-r-----"));
+
+        try (OutputTransaction transaction = OutputTransaction.open(input, output)) {
+            Files.write(transaction.stagedPath(), "new".getBytes(StandardCharsets.UTF_8));
+            transaction.publish();
+        }
+
+        assertEquals("rw-r-----",
+            PosixFilePermissions.toString(Files.getPosixFilePermissions(output)));
+        assertEquals("new", new String(Files.readAllBytes(output), StandardCharsets.UTF_8));
+    }
+
+    @Test
     void testTimeoutStopsGhostscriptAndFails(@TempDir Path tempDir) throws IOException {
         Fixture fixture = fixture(tempDir, "#!/bin/sh\nsleep 10\n");
 
