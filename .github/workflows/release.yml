@@ -144,17 +144,47 @@ jobs:
           )
           PY
 
+      - name: Check which release artifacts already exist on Maven Central
+        id: published
+        shell: bash
+        run: |
+          version="$RELEASE_VERSION"
+          core_url="https://repo1.maven.org/maven2/tn/technes/pdfa-converter/${version}/pdfa-converter-${version}.pom"
+          starter_url="https://repo1.maven.org/maven2/tn/technes/pdfa-converter-spring-boot-starter/${version}/pdfa-converter-spring-boot-starter-${version}.pom"
+          if curl -fsI "$core_url" >/dev/null; then core=true; else core=false; fi
+          if curl -fsI "$starter_url" >/dev/null; then starter=true; else starter=false; fi
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "starter=$starter" >> "$GITHUB_OUTPUT"
+          echo "pdfa-converter already published: $core"
+          echo "pdfa-converter-spring-boot-starter already published: $starter"
+
       - name: Publish pdfa-converter
+        if: steps.published.outputs.core != 'true'
         working-directory: bindings/java
         env:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: $GITHUB_WORKSPACE/mvnw -B -Prelease deploy
 
       - name: Publish pdfa-converter-spring-boot-starter
+        if: steps.published.outputs.starter != 'true'
         working-directory: bindings/spring-boot-starter
         env:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: $GITHUB_WORKSPACE/mvnw -B -Prelease deploy
+
+      - name: Build artifacts for modules already on Maven Central
+        if: steps.published.outputs.core == 'true' || steps.published.outputs.starter == 'true'
+        env:
+          CORE_PUBLISHED: ${{ steps.published.outputs.core }}
+          STARTER_PUBLISHED: ${{ steps.published.outputs.starter }}
+        shell: bash
+        run: |
+          if [ "$CORE_PUBLISHED" = "true" ]; then
+            (cd bindings/java && $GITHUB_WORKSPACE/mvnw -B -DskipTests package)
+          fi
+          if [ "$STARTER_PUBLISHED" = "true" ]; then
+            (cd bindings/spring-boot-starter && $GITHUB_WORKSPACE/mvnw -B -DskipTests package)
+          fi
 
       - name: Stage Java release artifacts
         shell: bash
@@ -201,7 +231,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           core_base="https://repo1.maven.org/maven2/tn/technes/pdfa-converter/${version}"
           starter_base="https://repo1.maven.org/maven2/tn/technes/pdfa-converter-spring-boot-starter/${version}"
-          for attempt in $(seq 1 90); do
+          for attempt in $(seq 1 240); do
             if curl -fsI "$core_base/pdfa-converter-${version}.jar" >/dev/null \
               && curl -fsI "$core_base/pdfa-converter-${version}.pom" >/dev/null \
               && curl -fsI "$starter_base/pdfa-converter-spring-boot-starter-${version}.jar" >/dev/null \
@@ -209,7 +239,7 @@ jobs:
               echo "Release artifacts are available on Maven Central"
               exit 0
             fi
-            echo "Waiting for Maven Central synchronization ($attempt/90)..."
+            echo "Waiting for Maven Central synchronization ($attempt/240)..."
             sleep 30
           done
           echo "Timed out waiting for artifacts on Maven Central" >&2

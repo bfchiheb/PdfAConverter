@@ -30,13 +30,32 @@ from Maven Central, and creates a GitHub Release with the Java artifacts.
      starter tests, veraPDF conformance, SBOM license and OSV scans) before
      publication; publishing is blocked if preflight fails,
    - sets Maven versions from the tag (committed POMs remain on snapshots),
-   - publishes the core library and then the Spring Boot starter,
+   - skips any module whose release POM is already visible on Maven Central,
+     publishes the core library and then the Spring Boot starter using Central
+     auto-publishing, and returns as soon as each bundle is uploaded,
+   - waits for Maven Central synchronization and verifies clean consumption of
+     both published artifacts with plain Java and Spring Boot examples,
    - attaches the Java JARs, sources, Javadocs and `SHA256SUMS` to the GitHub
-     Release,
-   - verifies clean consumption of both published artifacts with plain Java and
-     Spring Boot examples.
+     Release.
 
 `conformance-tests` is test-only and is never deployed.
+
+## Recovering an interrupted publication
+
+Maven Central deployments are immutable once published. If the publish job
+fails after uploading a bundle, check the deployment ID logged by Maven on the
+[Central Portal deployments page](https://central.sonatype.com/publishing/deployments):
+
+- `PUBLISHED`: wait until the artifacts appear on Maven Central, then re-run the
+  Release workflow. Modules already on Maven Central are skipped and only the
+  missing module is published.
+- `FAILED`: inspect and fix the validation error, drop the failed deployment,
+  then re-tag a fixed commit and re-run the Release workflow.
+- `PENDING`, `VALIDATING`, or `PUBLISHING`: do not re-upload; wait for the
+  deployment to reach a terminal state before re-running.
+
+The workflow waits up to two hours for published artifacts to synchronize to
+Maven Central before failing the consumption verification.
 
 ## Local release dry run
 
