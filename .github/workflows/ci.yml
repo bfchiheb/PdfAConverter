@@ -9,115 +9,219 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  rust:
-    name: Rust checks and tests
+  java-core:
+    name: Java core, integration and example
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Ghostscript
         run: |
           sudo apt-get update
           sudo apt-get install -y ghostscript
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
-      - name: Run clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
-
-      - name: Run Rust tests
-        run: cargo test --all
-
-  java:
-    name: Java tests and integration tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Ghostscript
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ghostscript
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: 11
+          java-version: '25.0.5.1+2'
           cache: maven
           cache-dependency-path: |
             bindings/java/pom.xml
+            examples/java-basic/pom.xml
             examples/java-integration/pom.xml
 
-      - name: Build native library
-        run: cargo build --release -p pdfa-ffi
-
-      - name: Run Java wrapper tests
-        run: mvn -B install
+      - name: Build and install core
+        run: $GITHUB_WORKSPACE/mvnw -B install
         working-directory: bindings/java
 
-      - name: Run Java example
-        run: mvn -B -q compile exec:java -Dexec.args="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/example-output.pdf 2b"
-        working-directory: examples/java-basic
-
-      - name: Run Java integration tests
-        run: mvn -B test
+      - name: Run integration tests
+        run: $GITHUB_WORKSPACE/mvnw -B test
         working-directory: examples/java-integration
 
-  spring-boot-starter:
-    name: Spring Boot 3 starter (Java ${{ matrix.java }})
+      - name: Run basic example
+        run: >-
+          $GITHUB_WORKSPACE/mvnw -B -q compile exec:java
+          -Dexec.args="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/example-output.pdf 2b"
+        working-directory: examples/java-basic
+
+      - name: Check example output
+        run: test -s "$RUNNER_TEMP/example-output.pdf"
+
+      - name: Generate runtime SBOMs
+        run: |
+          $GITHUB_WORKSPACE/mvnw -B -q -f bindings/java/pom.xml \
+            org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
+            -DoutputFormat=json -DincludeTestScope=false -DoutputName=bom
+          $GITHUB_WORKSPACE/mvnw -B -q -f bindings/spring-boot-starter/pom.xml \
+            org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
+            -DoutputFormat=json -DincludeTestScope=false -DoutputName=bom
+
+      - name: Check runtime dependency licenses
+        run: |
+          python3 scripts/check-sbom-licenses.py bindings/java/target/bom.json
+          python3 scripts/check-sbom-licenses.py bindings/spring-boot-starter/target/bom.json
+
+      - name: Scan runtime SBOMs for known vulnerabilities
+        run: |
+          python3 scripts/osv-scan-sbom.py bindings/java/target/bom.json
+          python3 scripts/osv-scan-sbom.py bindings/spring-boot-starter/target/bom.json
+
+      - name: Upload runtime SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pdfa-converter-sboms
+          path: |
+            bindings/java/target/bom.json
+            bindings/spring-boot-starter/target/bom.json
+          if-no-files-found: error
+
+  veraPDF-conformance:
+    name: veraPDF conformance tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        java: [17, 21]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Ghostscript and ICC profiles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript icc-profiles-free
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '25.0.5.1+2'
+          cache: maven
+          cache-dependency-path: |
+            bindings/java/pom.xml
+            conformance-tests/pom.xml
+
+      - name: Install core locally
+        run: $GITHUB_WORKSPACE/mvnw -B -q install -DskipTests
+        working-directory: bindings/java
+
+      - name: Run veraPDF conformance suite
+        run: $GITHUB_WORKSPACE/mvnw -B test
+        working-directory: conformance-tests
+
+  spring-boot-starter-build:
+    name: Spring Boot 4 starter build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Ghostscript
         run: |
           sudo apt-get update
           sudo apt-get install -y ghostscript
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
+          java-version: '25.0.5.1+2'
           cache: maven
           cache-dependency-path: |
             bindings/java/pom.xml
             bindings/spring-boot-starter/pom.xml
-            examples/spring-boot-basic/pom.xml
 
-      - name: Build native library
-        run: cargo build --release -p pdfa-ffi
-
-      - name: Install core Java library
-        run: mvn -B install -DskipTests
+      - name: Install core
+        run: $GITHUB_WORKSPACE/mvnw -B -q install -DskipTests
         working-directory: bindings/java
 
-      - name: Run Spring Boot starter tests
-        run: mvn -B test
+      - name: Test and install starter
+        run: $GITHUB_WORKSPACE/mvnw -B install
         working-directory: bindings/spring-boot-starter
 
-      - name: Install Spring Boot starter
-        run: mvn -B install -DskipTests
-        working-directory: bindings/spring-boot-starter
+      - name: Stage installed artifacts
+        run: |
+          mkdir -p target/local-m2/tn/technes
+          cp -R /home/runner/.m2/repository/tn/technes/. target/local-m2/tn/technes/
+
+      - name: Upload installed artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pdfa-converter-local-m2
+          path: target/local-m2
+          if-no-files-found: error
+
+  spring-boot-compatibility:
+    name: Spring Boot ${{ matrix.boot-line }} compatibility (Java ${{ matrix.java }})
+    needs: spring-boot-starter-build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { boot-line: '4.0', boot-version: '4.0.11', java: 17 }
+          - { boot-line: '4.0', boot-version: '4.0.11', java: 21 }
+          - { boot-line: '4.0', boot-version: '4.0.11', java: 25 }
+          - { boot-line: '4.1', boot-version: '4.1.4', java: 17 }
+          - { boot-line: '4.1', boot-version: '4.1.4', java: 21 }
+          - { boot-line: '4.1', boot-version: '4.1.4', java: 25 }
+          - { boot-line: '4.2', boot-version: '4.2.1', java: 17 }
+          - { boot-line: '4.2', boot-version: '4.2.1', java: 21 }
+          - { boot-line: '4.2', boot-version: '4.2.1', java: 25 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Ghostscript
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+          cache-dependency-path: examples/spring-boot-basic/pom.xml
+
+      - name: Download installed artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pdfa-converter-local-m2
+          path: /home/runner/.m2/repository
+
+      - name: Point example at pinned Spring Boot version
+        working-directory: examples/spring-boot-basic
+        env:
+          BOOT_VERSION: ${{ matrix.boot-version }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["BOOT_VERSION"]
+          pom = Path("pom.xml")
+          text = pom.read_text()
+          pattern = (
+              r"(<parent>\s*"
+              r"<groupId>org\.springframework\.boot</groupId>\s*"
+              r"<artifactId>spring-boot-starter-parent</artifactId>\s*"
+              r"<version>)[^<]+(</version>)"
+          )
+          updated, count = re.subn(pattern, rf"\g<1>{version}\g<2>", text, count=1)
+          if count != 1:
+              raise SystemExit("Could not update Spring Boot parent in example POM")
+          pom.write_text(updated)
+          print(f"Using Spring Boot {version}")
+          PY
+
+      - name: Verify consumer dependency resolution
+        working-directory: examples/spring-boot-basic
+        env:
+          BOOT_VERSION: ${{ matrix.boot-version }}
+        run: |
+          set -euo pipefail
+          $GITHUB_WORKSPACE/mvnw -B dependency:tree \
+            -Dincludes=org.springframework.boot:spring-boot,org.springframework:spring-core \
+            -Dscope=runtime | tee dependency-tree.txt
+          grep -F "org.springframework.boot:spring-boot:jar:${BOOT_VERSION}:compile" dependency-tree.txt
+          grep -E "org\.springframework:spring-core:jar:7\." dependency-tree.txt
 
       - name: Run Spring Boot example
-        run: >-
-          mvn -B -q spring-boot:run
-          -Dspring-boot.run.arguments="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/spring-boot-example.pdf"
         working-directory: examples/spring-boot-basic
+        run: |
+          $GITHUB_WORKSPACE/mvnw -B -q spring-boot:run -Dspring-boot.run.arguments="../java-integration/src/test/resources/complex-test.pdf $RUNNER_TEMP/spring-boot-${{ matrix.boot-line }}-example.pdf"
+          test -s "$RUNNER_TEMP/spring-boot-${{ matrix.boot-line }}-example.pdf"

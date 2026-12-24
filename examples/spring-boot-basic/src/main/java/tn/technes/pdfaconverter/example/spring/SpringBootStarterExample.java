@@ -9,7 +9,7 @@ import tn.technes.pdfaconverter.PdfAConverter;
 import java.nio.file.Path;
 
 /**
- * Runnable Spring Boot 3 example.
+ * Runnable Spring Boot 4 example.
  *
  * <p>The starter auto-configures a {@link PdfAConverter} bean from
  * {@code application.properties}. Usage:

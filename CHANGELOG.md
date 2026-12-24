@@ -5,12 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-22
 
-### Fixed
+### Added
 
-- Release workflow now stages Java artifacts into a flat directory and locates downloaded artifacts recursively when assembling GitHub Release assets.
-- Added `Recover GitHub Release` workflow (`recover-github-release.yml`) to create a missing GitHub Release from an existing release run's artifacts without republishing to Maven Central.
+- Pure-Java Ghostscript backend using `ProcessBuilder`, PDFBox metadata parsing, validated Gray/RGB/CMYK ICC profiles, explicit compression/downsampling/font flags, process timeouts, bounded output capture, safe path handling, and atomic output replacement.
+- Non-published `conformance-tests` module using veraPDF 1.30.4 directly through its Java API, including negative controls and in-memory conversion validation.
+- Spring Boot starter properties `pdfaconverter.downsample-images` (default false) and `pdfaconverter.image-dpi` (default 150).
+- `PdfAConverter.Builder.timeout(Duration)` with a 60-second default.
+- Optional builder limits `maxInputBytes`, `maxOutputBytes`, and `maxProcessOutputBytes`; defaults preserve unlimited/current behavior.
+- Stateless `PdfAConverter.readInfo(Path)` API for metadata extraction without converter lifecycle or Ghostscript.
+- Stable `PdfAErrorCode` values exposed by `PdfAException.errorCode()`; existing constructors remain compatible.
+- japicmp API compatibility verification against the published `0.1.0` public API.
+- Expanded veraPDF coverage for Unicode metadata, Gray/CMYK profiles, annotations/forms/attachments, malformed input and disabled font embedding.
+- Spring Boot 4 starter CI compatibility matrix against the latest patch releases of Spring Boot `4.0.x`, `4.1.x`, and `4.2.x`.
+
+### Changed
+
+- Java library is now pure Java targeting Java 17, now the minimum runtime for both core and starter; tests use JUnit 6.1.3 and Surefire 3.6.1. Independent conversions may run concurrently, and `close()` waits for active operations.
+- Converted output is staged in the destination directory and atomically replaces the target only after success; failed conversions preserve existing output.
+- `InfoResult.pdfALevel()` is documented as the metadata-declared level, not a validation result.
+- CI builds with JDK 25, runs Java/OS/JDK and Spring Boot compatibility matrices, and runs a dedicated veraPDF conformance job.
+- CI supply chain hardening: pinned GitHub Action SHAs and exact build JDK, Maven 3.9.12 wrapper, Dependabot updates, CycloneDX runtime SBOMs, runtime license allowlist checks, OSV vulnerability scanning and pinned Spring Boot compatibility patch versions.
+- Migrated the Spring Boot starter and example to Spring Boot `4.2.1` (Spring Framework `7.1.1`). Spring Boot dependencies are `provided` so the consuming application's Boot BOM controls runtime versions; the released `0.1.0` starter remains the Spring Boot 3 line.
+- Bumped development artifacts and examples to `0.2.0-SNAPSHOT` after the `0.1.0` release.
+
+### Removed
+
+- Rust workspace, C ABI/header, JNA dependency, native library bundling, command-line interface, native release artifacts and native recovery tooling.
 
 ## [0.1.0] - 2026-12-19
 
@@ -63,5 +85,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Java integration tests now verify metadata output, custom Ghostscript path handling, and failure/reuse behavior.
 - Added end-to-end CLI tests for conversion with metadata, Ghostscript path, info output, and exit codes; refactored CLI argument plumbing.
 
-[Unreleased]: https://github.com/bfchiheb/PdfAConverter/compare/v0.1.0...develop
+[0.2.0]: https://github.com/bfchiheb/PdfAConverter/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bfchiheb/PdfAConverter/releases/tag/v0.1.0

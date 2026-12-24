@@ -1,4 +1,4 @@
-name: Cross-platform native packaging
+name: Java cross-platform tests
 
 on:
   push:
@@ -9,272 +9,43 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  native:
-    name: Native ${{ matrix.platform }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            platform: linux-x86-64
-            library: libpdfa_ffi.so
-            glibc_container: quay.io/pypa/manylinux_2_28_x86_64
-          - os: ubuntu-22.04-arm
-            platform: linux-aarch64
-            library: libpdfa_ffi.so
-            glibc_container: quay.io/pypa/manylinux_2_28_aarch64
-          - os: macos-15-intel
-            platform: darwin-x86-64
-            library: libpdfa_ffi.dylib
-          - os: macos-15
-            platform: darwin-aarch64
-            library: libpdfa_ffi.dylib
-          - os: windows-2022
-            platform: win32-x86-64
-            library: pdfa_ffi.dll
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-        if: ${{ !startsWith(matrix.platform, 'linux') }}
-
-      - name: Build native library (macOS / Windows)
-        if: ${{ !startsWith(matrix.platform, 'linux') }}
-        run: cargo build --release --locked -p pdfa-ffi
-
-      - name: Build native library (Linux manylinux_2_28)
-        if: ${{ startsWith(matrix.platform, 'linux') }}
-        shell: bash
-        run: |
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -v "$PWD:/workspace" \
-            -w /workspace \
-            "${{ matrix.glibc_container }}" \
-            bash -lc '
-              set -euo pipefail
-              if ! command -v curl >/dev/null 2>&1; then
-                echo "curl is required inside the manylinux container" >&2
-                exit 1
-              fi
-              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
-                | sh -s -- -y --profile minimal --default-toolchain stable
-              source "$HOME/.cargo/env"
-              cargo build --release --locked -p pdfa-ffi
-            '
-
-      - name: Verify Linux glibc baseline
-        if: startsWith(matrix.platform, 'linux')
-        shell: bash
-        run: bash scripts/check-glibc-baseline.sh "target/release/${{ matrix.library }}" 2.28
-
-      - name: Stage native library
-        shell: bash
-        run: |
-          mkdir -p "dist/native/${{ matrix.platform }}"
-          cp "target/release/${{ matrix.library }}" "dist/native/${{ matrix.platform }}/${{ matrix.library }}"
-
-      - name: Upload native library
-        uses: actions/upload-artifact@v7
-        with:
-          name: pdfa-native-${{ matrix.platform }}
-          path: dist/native/${{ matrix.platform }}
-          if-no-files-found: error
-
-  bundle-java:
-    name: Bundle all-platform Java JAR
-    needs: native
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: maven
-          cache-dependency-path: bindings/java/pom.xml
-
-      - name: Download native libraries
-        uses: actions/download-artifact@v8
-        with:
-          pattern: pdfa-native-*
-          path: downloads
-          merge-multiple: false
-
-      - name: Stage all native resources
-        shell: bash
-        run: |
-          mkdir -p bindings/java/target/native-resources
-          shopt -s nullglob
-          found=0
-          for dir in downloads/pdfa-native-*; do
-            platform="${dir##*/pdfa-native-}"
-            mkdir -p "bindings/java/target/native-resources/$platform"
-            while IFS= read -r -d '' file; do
-              cp "$file" "bindings/java/target/native-resources/$platform/"
-              found=$((found + 1))
-            done < <(find "$dir" -type f -print0)
-          done
-          if [[ "$found" -ne 5 ]]; then
-            echo "Expected 5 native artifacts, found $found" >&2
-            find downloads -type f -print >&2 || true
-            exit 1
-          fi
-          find bindings/java/target/native-resources -type f | sort
-
-      - name: Build JAR with all native libraries
-        run: mvn -B package -DskipTests
-        working-directory: bindings/java
-
-      - name: Verify bundled native libraries
-        shell: bash
-        working-directory: bindings/java
-        run: |
-          jar tf target/pdfa-converter-0.1.0-SNAPSHOT.jar | sort > /tmp/jar-entries.txt
-          for entry in \
-            linux-x86-64/libpdfa_ffi.so \
-            linux-aarch64/libpdfa_ffi.so \
-            darwin-x86-64/libpdfa_ffi.dylib \
-            darwin-aarch64/libpdfa_ffi.dylib \
-            win32-x86-64/pdfa_ffi.dll; do
-            if ! grep -Fxq "$entry" /tmp/jar-entries.txt; then
-              echo "Missing native library entry: $entry" >&2
-              cat /tmp/jar-entries.txt >&2
-              exit 1
-            fi
-          done
-          grep -E '^(linux-|darwin-|win32-)' /tmp/jar-entries.txt
-
-      - name: Upload all-platform JAR
-        uses: actions/upload-artifact@v7
-        with:
-          name: pdfa-converter-all-platforms-jar
-          path: bindings/java/target/pdfa-converter-0.1.0-SNAPSHOT.jar
-          if-no-files-found: error
-
-  linux-glibc-smoke:
-    name: Linux glibc smoke (${{ matrix.image }})
-    needs: bundle-java
-    runs-on: ubuntu-22.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - image: almalinux:8
-            package_manager: dnf
-          - image: almalinux:9
-            package_manager: dnf
-          - image: amazonlinux:2023
-            package_manager: dnf
-          - image: debian:12
-            package_manager: apt
-          - image: debian:13
-            package_manager: apt
-          - image: ubuntu:22.04
-            package_manager: apt
-          - image: ubuntu:24.04
-            package_manager: apt
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Download all-platform JAR
-        uses: actions/download-artifact@v8
-        with:
-          name: pdfa-converter-all-platforms-jar
-          path: dist
-
-      - name: Extract Linux x86-64 native library from JAR
-        shell: bash
-        run: |
-          mkdir -p dist/extracted
-          python3 - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("dist/pdfa-converter-0.1.0-SNAPSHOT.jar") as jar:
-              jar.extract("linux-x86-64/libpdfa_ffi.so", "dist/extracted")
-          PY
-          test -f dist/extracted/linux-x86-64/libpdfa_ffi.so
-
-      - name: Load bundled library on ${{ matrix.image }}
-        shell: bash
-        run: |
-          docker run --rm \
-            -e PACKAGE_MANAGER="${{ matrix.package_manager }}" \
-            -v "$PWD/dist/extracted/linux-x86-64/libpdfa_ffi.so:/native/libpdfa_ffi.so:ro" \
-            -v "$PWD/scripts/check-native-load.py:/check-native-load.py:ro" \
-            "${{ matrix.image }}" \
-            bash -lc '
-              set -euo pipefail
-              if [ "$PACKAGE_MANAGER" = "apt" ]; then
-                apt-get update -qq
-                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3 >/dev/null
-              else
-                dnf install -y -q python3 >/dev/null
-              fi
-              python3 /check-native-load.py /native/libpdfa_ffi.so
-            '
-
   platform-tests:
     name: Java ${{ matrix.java }} on ${{ matrix.platform }}
-    needs: native
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: linux-x86-64
-            os: ubuntu-22.04
-            java: '11'
-          - platform: linux-x86-64
-            os: ubuntu-22.04
+            os: ubuntu-latest
             java: '17'
           - platform: linux-x86-64
-            os: ubuntu-22.04
+            os: ubuntu-latest
             java: '21'
-          - platform: linux-aarch64
-            os: ubuntu-22.04-arm
-            java: '11'
-          - platform: linux-aarch64
-            os: ubuntu-22.04-arm
-            java: '17'
-          - platform: linux-aarch64
-            os: ubuntu-22.04-arm
-            java: '21'
-          - platform: darwin-x86-64
-            os: macos-15-intel
-            java: '11'
+          - platform: linux-x86-64
+            os: ubuntu-latest
+            java: '25'
           - platform: darwin-x86-64
             os: macos-15-intel
             java: '17'
           - platform: darwin-x86-64
             os: macos-15-intel
-            java: '21'
-          - platform: darwin-aarch64
-            os: macos-15
-            java: '11'
+            java: '25'
           - platform: darwin-aarch64
             os: macos-15
             java: '17'
           - platform: darwin-aarch64
             os: macos-15
-            java: '21'
-          - platform: win32-x86-64
-            os: windows-2022
-            java: '11'
+            java: '25'
           - platform: win32-x86-64
             os: windows-2022
             java: '17'
           - platform: win32-x86-64
             os: windows-2022
-            java: '21'
+            java: '25'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Ghostscript (Linux)
         if: runner.os == 'Linux'
@@ -287,13 +58,9 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           if [ "$(uname -m)" = "arm64" ]; then
-            # Homebrew publishes Apple Silicon bottles for Ghostscript.
             brew install ghostscript
             GS_PATH="$(command -v gs)"
           else
-            # Homebrew no longer publishes Intel macOS bottles for Ghostscript,
-            # so `brew install ghostscript` builds a large dependency tree from
-            # source. Use the universal Intel/Apple Silicon package instead.
             curl -fsSL -o "$RUNNER_TEMP/ghostscript.pkg" \
               "https://tug.org/~bvoisin/Ghostscript-10.08.1.pkg"
             sudo installer -pkg "$RUNNER_TEMP/ghostscript.pkg" -target /
@@ -326,7 +93,7 @@ jobs:
           "GS_PATH=$($gs.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           $gs.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -334,24 +101,11 @@ jobs:
           cache-dependency-path: |
             bindings/java/pom.xml
             bindings/spring-boot-starter/pom.xml
-            examples/java-integration/pom.xml
             examples/java-basic/pom.xml
+            examples/java-integration/pom.xml
             examples/spring-boot-basic/pom.xml
 
-      - name: Download native library
-        uses: actions/download-artifact@v8
-        with:
-          name: pdfa-native-${{ matrix.platform }}
-          path: downloads/native
-
-      - name: Stage native library for tests
-        shell: bash
-        run: |
-          mkdir -p "bindings/java/target/native-resources/${{ matrix.platform }}"
-          find downloads/native -type f -exec cp {} "bindings/java/target/native-resources/${{ matrix.platform }}/" \;
-          find bindings/java/target/native-resources -type f | sort
-
-      - name: Install and test Java wrapper
+      - name: Install and test core
         run: mvn -B install
         working-directory: bindings/java
 
@@ -360,19 +114,16 @@ jobs:
         working-directory: examples/java-integration
 
       - name: Run Java example
-        if: matrix.java == '17'
         run: >-
           mvn -B -q compile exec:java
           "-Dexec.args=../java-integration/src/test/resources/complex-test.pdf ${{ runner.temp }}/java-basic-output.pdf 2b"
         working-directory: examples/java-basic
 
       - name: Install and test Spring Boot starter
-        if: matrix.java != '11'
         run: mvn -B install
         working-directory: bindings/spring-boot-starter
 
       - name: Run Spring Boot example
-        if: matrix.java != '11'
         run: >-
           mvn -B -q spring-boot:run
           "-Dspring-boot.run.arguments=../java-integration/src/test/resources/complex-test.pdf ${{ runner.temp }}/spring-boot-output.pdf"

@@ -1,3 +1,0 @@
-msrv = "1.70.0"
-too-many-arguments-threshold = 7
-cognitive-complexity-threshold = 30

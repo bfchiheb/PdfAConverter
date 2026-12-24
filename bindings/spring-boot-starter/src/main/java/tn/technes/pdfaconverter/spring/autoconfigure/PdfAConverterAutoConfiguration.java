@@ -42,6 +42,8 @@ public class PdfAConverterAutoConfiguration {
             .level(properties.getLevel())
             .embedFonts(properties.isEmbedFonts())
             .compress(properties.isCompress())
+            .downsampleImages(properties.isDownsampleImages())
+            .imageDpi(properties.getImageDpi())
             .colorProfile(properties.getColorProfile())
             .title(properties.getTitle())
             .author(properties.getAuthor())
